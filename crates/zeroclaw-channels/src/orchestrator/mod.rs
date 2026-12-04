@@ -364,6 +364,13 @@ impl ModeBindingStore {
             .and_then(|raw| serde_json::from_str::<PersistedModeBindings>(&raw).ok())
             .map(|state| state.bindings)
         else {
+            // Missing or malformed authoritative state must revoke any
+            // previously cached binding. Keeping it would bypass mention-only
+            // admission after the binding file becomes unavailable.
+            self.bindings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clear();
             return;
         };
         *self.bindings.lock().unwrap_or_else(|e| e.into_inner()) = bindings;
