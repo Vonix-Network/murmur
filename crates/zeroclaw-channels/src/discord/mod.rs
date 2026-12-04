@@ -109,7 +109,7 @@ pub struct DiscordChannel {
     /// Resolves whether a Discord conversation already has an explicit Vonix
     /// mode binding. Bound conversations bypass mention-only admission;
     /// unbound guild channels retain the existing mention gate.
-    bound_thread_resolver: Option<Arc<dyn Fn(&str, &str, bool) -> bool + Send + Sync>>,
+    bound_thread_resolver: Option<Arc<dyn Fn(&str, &str, bool) -> Option<String> + Send + Sync>>,
     intents_mask_override: Option<u64>,
     /// Which inbound reactions to record (config `reaction_notifications`).
     /// Anything other than `Off` adds the two reaction intents to the
@@ -284,7 +284,7 @@ impl DiscordChannel {
     /// admission. The resolver must be read-only and fail closed.
     pub fn with_bound_thread_resolver(
         mut self,
-        resolver: Arc<dyn Fn(&str, &str, bool) -> bool + Send + Sync>,
+        resolver: Arc<dyn Fn(&str, &str, bool) -> Option<String> + Send + Sync>,
     ) -> Self {
         self.bound_thread_resolver = Some(resolver);
         self
@@ -3460,16 +3460,17 @@ impl Channel for DiscordChannel {
                         continue;
                     }
                     let thread_parent = thread_lookup.parent();
-                    let bound_thread = self
+                    let bound_agent_alias = self
                         .bound_thread_resolver
                         .as_ref()
-                        .is_some_and(|resolver| {
+                        .and_then(|resolver| {
                             resolver(
                                 &channel_id,
                                 author_id,
                                 matches!(&thread_lookup, DiscordThreadLookup::Thread { .. }),
                             )
                         });
+                    let bound_thread = bound_agent_alias.is_some();
                     let effective_mention_only = mention_only_admission_enabled(
                         self.mention_only,
                         is_dm,
@@ -3567,10 +3568,10 @@ impl Channel for DiscordChannel {
                         interruption_scope_id: thread_ts.clone(),
                         thread_ts,
                         attachments: media_attachments,
-                        subject: None,
-
-                        ..Default::default()};
-
+                        subject: bound_agent_alias
+                            .map(|alias| format!("__vonix_mode_binding:{alias}")),
+                        ..Default::default()
+                    };
                     if tx.send(channel_msg).await.is_err() {
                         break;
                     }

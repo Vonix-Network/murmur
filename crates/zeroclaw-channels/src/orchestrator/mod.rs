@@ -12122,6 +12122,17 @@ impl AgentRouter {
         {
             return Some(Arc::clone(ctx));
         }
+        if let Some(subject) = msg.subject.as_deref()
+            && msg.channel == "discord"
+            && let Some(agent) = subject.strip_prefix("__vonix_mode_binding:")
+            && let Some(ctx) = self.by_agent.get(agent)
+        {
+            // The Discord ingress records the exact active binding it used
+            // for admission. This prevents a concurrent /mode clear from
+            // causing the already-admitted message to fall through to the
+            // channel owner.
+            return Some(Arc::clone(ctx));
+        }
         if let Some(alias) = msg.channel_alias.as_deref().filter(|s| !s.is_empty()) {
             let composite = format!("{}.{alias}", msg.channel);
             // An explicit alias identifies a distinct configured channel. It
@@ -14909,15 +14920,16 @@ fn build_configured_discord_channel(
     let mode_bindings = ModeBindingStore::open(&config.data_dir);
     let mode_alias = alias.to_string();
     let binding_config = config_arc.clone();
-    let bound_thread_resolver: Arc<dyn Fn(&str, &str, bool) -> bool + Send + Sync> =
+    let bound_thread_resolver: Arc<dyn Fn(&str, &str, bool) -> Option<String> + Send + Sync> =
         Arc::new(move |conversation_id, sender, is_thread| {
             let binding_is_active = |message: &ChannelMessage| {
-                mode_bindings.lookup(message).is_some_and(|bound_alias| {
+                mode_bindings.lookup(message).and_then(|bound_alias| {
                     binding_config
                         .read()
                         .agents
                         .get(&bound_alias)
-                        .is_some_and(|agent| agent.enabled && agent.is_dispatchable())
+                        .filter(|agent| agent.enabled && agent.is_dispatchable())
+                        .map(|_| bound_alias)
                 })
             };
             let message = ChannelMessage {
