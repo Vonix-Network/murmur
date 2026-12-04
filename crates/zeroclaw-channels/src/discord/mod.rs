@@ -1618,6 +1618,20 @@ fn strip_bot_mentions(content: &str, bot_user_id: &str) -> String {
         .to_string()
 }
 
+fn normalize_discord_command_content(content: &str, bot_user_id: &str) -> String {
+    let trimmed = content.trim();
+    let stripped = strip_bot_mentions(trimmed, bot_user_id);
+    if stripped == "/mode"
+        || stripped
+            .strip_prefix("/mode")
+            .is_some_and(|suffix| suffix.starts_with(char::is_whitespace))
+    {
+        stripped
+    } else {
+        trimmed.to_string()
+    }
+}
+
 fn message_addresses_other_bot(
     content: &str,
     own_bot_user_id: &str,
@@ -1650,7 +1664,7 @@ fn admit_discord_message(
         return None;
     }
 
-    let normalized = strip_bot_mentions(content, bot_user_id);
+    let normalized = normalize_discord_command_content(content, bot_user_id);
     if normalized.is_empty() && !has_attachments {
         return None;
     }
