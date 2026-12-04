@@ -12047,8 +12047,8 @@ async fn run_conversation_turn(
     turn_lease: Arc<zeroclaw_runtime::live_config_authority::AgentTurnLease>,
 ) {
     let PendingTurn {
-        ctx: initial_ctx,
-        router,
+        ctx,
+        router: _router,
         msg,
         delivery_message_id,
         dispatch_ownership,
@@ -12056,7 +12056,6 @@ async fn run_conversation_turn(
         pending_work,
         ..
     } = turn;
-    let ctx = router.resolve(&msg).unwrap_or(initial_ctx);
     let execution_permit = permit;
 
     let Some(registration) = registration else {
