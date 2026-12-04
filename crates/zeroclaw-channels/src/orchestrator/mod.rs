@@ -12159,21 +12159,21 @@ impl AgentRouter {
         if let Some(ctx) = &self.single_ctx {
             return Some(Arc::clone(ctx));
         }
+        if let Some(bindings) = &self.mode_bindings
+            && let Some(agent) = bindings.lookup(msg)
+            && let Some(ctx) = self.by_agent.get(&agent)
+        {
+            return Some(Arc::clone(ctx));
+        }
         if let Some(subject) = msg.subject.as_deref()
             && msg.channel == "discord"
             && let Some(agent) = subject.strip_prefix("__vonix_mode_binding:")
             && let Some(ctx) = self.by_agent.get(agent)
         {
-            // The Discord ingress records the exact active binding it used
-            // for admission. This prevents a concurrent /mode clear from
-            // causing the already-admitted message to fall through to the
-            // channel owner.
-            return Some(Arc::clone(ctx));
-        }
-        if let Some(bindings) = &self.mode_bindings
-            && let Some(agent) = bindings.lookup(msg)
-            && let Some(ctx) = self.by_agent.get(&agent)
-        {
+            // The Discord ingress records the admitted binding as a safe
+            // fallback when the current binding was cleared. If a newer
+            // binding exists, the current store wins so queued follow-ups
+            // observe the mode switch before execution.
             return Some(Arc::clone(ctx));
         }
         if let Some(alias) = msg.channel_alias.as_deref().filter(|s| !s.is_empty()) {
