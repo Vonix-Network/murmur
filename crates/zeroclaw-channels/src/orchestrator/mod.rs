@@ -1999,6 +1999,10 @@ fn runtime_conversation_memory_key(
         conversation_memory_key_in_scope(msg, &format!("{scope}__agent_{}", ctx.agent_alias))
     } else if msg.channel == "webhook" && ctx.channels_by_name.contains_key("webhook") {
         conversation_memory_key_in_scope(msg, &msg.channel)
+    } else if msg.channel == "webhook" {
+        // Preserve the listener alias for multi-webhook autosaves.
+        let scope = channel_scope(msg);
+        conversation_memory_key_in_scope(msg, &scope)
     } else {
         conversation_memory_key(msg)
     }
