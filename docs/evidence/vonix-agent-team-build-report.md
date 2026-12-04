@@ -2,7 +2,7 @@
 
 Date: 2026-12-04
 Candidate: `vonix-agent-team-build` at commit
-`09945bf7364a7db6697c9c5b25884ad2ac1e968f` (based on
+`0dad1c8fe84592099612fa94c59825de7d9eab27` (based on
 `0aa0ae724903738d29fff76e2dfc0ea3cc885777`, with the original
 ZeroClaw foundation pinned to `6c78ba59bce6a3d5079cf0c0310488770e264ad4`)
 Scope: WP1-WP4 implementation plus successor repairs; no external effect
