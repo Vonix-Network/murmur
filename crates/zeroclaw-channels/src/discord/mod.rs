@@ -1610,6 +1610,14 @@ fn contains_bot_mention(content: &str, bot_user_id: &str) -> bool {
     content.contains(&tags[0]) || content.contains(&tags[1])
 }
 
+fn strip_bot_mentions(content: &str, bot_user_id: &str) -> String {
+    mention_tags(bot_user_id)
+        .iter()
+        .fold(content.to_string(), |content, tag| content.replace(tag, ""))
+        .trim()
+        .to_string()
+}
+
 fn message_addresses_other_bot(
     content: &str,
     own_bot_user_id: &str,
@@ -1642,7 +1650,7 @@ fn admit_discord_message(
         return None;
     }
 
-    let normalized = content.trim().to_string();
+    let normalized = strip_bot_mentions(content, bot_user_id);
     if normalized.is_empty() && !has_attachments {
         return None;
     }
@@ -4350,6 +4358,18 @@ mod tests {
         assert!(!mention_only_admission_enabled(true, false, true));
         assert!(mention_only_admission_enabled(true, false, false));
         assert!(!mention_only_admission_enabled(true, true, false));
+    }
+
+    #[test]
+    fn mention_only_admission_strips_own_bot_tag_before_command_parsing() {
+        assert_eq!(
+            admit_discord_message("<@123> /mode builder", false, true, "123"),
+            Some("/mode builder".to_string())
+        );
+        assert_eq!(
+            admit_discord_message("/mode builder <@!123>", false, true, "123"),
+            Some("/mode builder".to_string())
+        );
     }
 
     #[test]
