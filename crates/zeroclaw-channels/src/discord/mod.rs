@@ -93,7 +93,7 @@ pub struct DiscordChannel {
     /// Resolves whether a Discord conversation already has an explicit Vonix
     /// mode binding. Bound conversations bypass mention-only admission;
     /// unbound guild channels retain the existing mention gate.
-    bound_thread_resolver: Option<Arc<dyn Fn(&str, &str) -> bool + Send + Sync>>,
+    bound_thread_resolver: Option<Arc<dyn Fn(&str, &str, bool) -> bool + Send + Sync>>,
     intents_mask_override: Option<u64>,
     /// Which inbound reactions to record (config `reaction_notifications`).
     /// Anything other than `Off` adds the two reaction intents to the
@@ -268,7 +268,7 @@ impl DiscordChannel {
     /// admission. The resolver must be read-only and fail closed.
     pub fn with_bound_thread_resolver(
         mut self,
-        resolver: Arc<dyn Fn(&str, &str) -> bool + Send + Sync>,
+        resolver: Arc<dyn Fn(&str, &str, bool) -> bool + Send + Sync>,
     ) -> Self {
         self.bound_thread_resolver = Some(resolver);
         self
@@ -3398,7 +3398,9 @@ impl Channel for DiscordChannel {
                     let bound_thread = self
                         .bound_thread_resolver
                         .as_ref()
-                        .is_some_and(|resolver| resolver(&channel_id, author_id));
+                        .is_some_and(|resolver| {
+                            resolver(&channel_id, author_id, thread_parent.is_some())
+                        });
                     let effective_mention_only = mention_only_admission_enabled(
                         self.mention_only,
                         is_dm,
