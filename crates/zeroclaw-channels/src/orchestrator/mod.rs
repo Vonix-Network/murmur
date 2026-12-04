@@ -107,7 +107,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 use tokio_util::sync::CancellationToken;
 use url::Url;
@@ -326,9 +326,20 @@ struct PersistedModeBindings {
 struct ModeBindingStore {
     path: PathBuf,
     bindings: Mutex<BTreeMap<String, String>>,
+    file_lock: Arc<Mutex<()>>,
 }
 
 impl ModeBindingStore {
+    fn file_lock_for(path: &Path) -> Arc<Mutex<()>> {
+        static FILE_LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+        let locks = FILE_LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
+        let mut locks = locks.lock().unwrap_or_else(|e| e.into_inner());
+        locks
+            .entry(path.to_path_buf())
+            .or_insert_with(|| Arc::new(Mutex::new(())))
+            .clone()
+    }
+
     fn open(data_dir: &Path) -> Arc<Self> {
         let path = data_dir.join("vonix").join("mode-bindings.json");
         let bindings = std::fs::read_to_string(&path)
@@ -337,6 +348,7 @@ impl ModeBindingStore {
             .map(|state| state.bindings)
             .unwrap_or_default();
         Arc::new(Self {
+            file_lock: Self::file_lock_for(&path),
             path,
             bindings: Mutex::new(bindings),
         })
@@ -377,6 +389,7 @@ impl ModeBindingStore {
     }
 
     fn lookup(&self, msg: &zeroclaw_api::channel::ChannelMessage) -> Option<String> {
+        let _file_lock = self.file_lock.lock().unwrap_or_else(|e| e.into_inner());
         self.refresh_from_disk();
         let key = Self::key(msg)?;
         self.bindings
@@ -391,6 +404,7 @@ impl ModeBindingStore {
         msg: &zeroclaw_api::channel::ChannelMessage,
         agent_alias: &str,
     ) -> anyhow::Result<Option<String>> {
+        let _file_lock = self.file_lock.lock().unwrap_or_else(|e| e.into_inner());
         self.refresh_from_disk();
         let key =
             Self::key(msg).ok_or_else(|| anyhow::Error::msg("message has no bindable scope"))?;
@@ -412,6 +426,7 @@ impl ModeBindingStore {
     }
 
     fn clear(&self, msg: &zeroclaw_api::channel::ChannelMessage) -> anyhow::Result<Option<String>> {
+        let _file_lock = self.file_lock.lock().unwrap_or_else(|e| e.into_inner());
         self.refresh_from_disk();
         let key =
             Self::key(msg).ok_or_else(|| anyhow::Error::msg("message has no bindable scope"))?;
@@ -42997,6 +43012,7 @@ BTC is currently around $65,000 based on latest tool output."#
         let reopened = ModeBindingStore::open(temp.path());
         assert_eq!(reopened.lookup(&thread).as_deref(), Some("builder"));
         let delivery_store = ModeBindingStore::open(temp.path());
+        assert!(Arc::ptr_eq(&reopened.file_lock, &delivery_store.file_lock));
         assert_eq!(
             delivery_store.set(&thread, "reviewer").unwrap(),
             Some("builder".into())
