@@ -255,3 +255,9 @@ aarch64-linux-android            45,540,096  46,446,520    +906,424    +2.0%
 ## Full Changelog
 
 https://github.com/zeroclaw-labs/zeroclaw/compare/v0.8.7...v0.9.0
+
+## 2026-12-04 — Vonix Agent Team candidate
+
+- Finalized the Vonix Agent Team build plan against the live local environment
+  for `WP0-2026-12-04-v0.5`, using pinned upstream commit
+  `6c78ba59bce6a3d5079cf0c0310488770e264ad4` as the initial fork base.
