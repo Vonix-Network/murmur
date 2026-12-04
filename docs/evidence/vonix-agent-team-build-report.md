@@ -2,7 +2,7 @@
 
 Date: 2026-12-04
 Candidate: `vonix-agent-team-build` at commit
-`5fb553eb8f709c0039c7c3f75044f77671b8cb7a` (based on
+`ff93288da0c821171db559a939318bf502572405` (based on
 `0aa0ae724903738d29fff76e2dfc0ea3cc885777`, with the original
 ZeroClaw foundation pinned to `6c78ba59bce6a3d5079cf0c0310488770e264ad4`)
 Scope: WP1-WP4 implementation plus successor repairs; no external effect
@@ -55,7 +55,7 @@ added a focused test. Successor Sol reviews found and drove these repairs: a con
 
 ## Latest successor verification
 
-The V22 repair addresses the final Sol finding: queued turns carry the router and re-resolve the durable binding immediately before reserving the execution lease. A follow-up queued before `/mode B` persists now executes under B when B is active, while cleared bindings still use the admission marker fallback. Local V22 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `5fb553eb8f709c0039c7c3f75044f77671b8cb7a`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
+The V23 repair addresses the final Sol finding: failed thread metadata lookup now probes both a persisted thread binding and a persisted top-level room binding before applying mention-only fail-closed behavior. A bound room follow-up therefore remains admissible after a cold-cache lookup failure and is routed as a top-level Discord conversation. Local V23 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `ff93288da0c821171db559a939318bf502572405`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
 
 ## Blocked evidence
 
