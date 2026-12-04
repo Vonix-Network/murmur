@@ -3601,7 +3601,7 @@ impl Channel for DiscordChannel {
                         attachments: media_attachments,
                         subject: bound_agent_alias
                             .map(|alias| format!("__vonix_mode_binding:{alias}")),
-                        conversation_scope: if is_dm {
+                        conversation_scope: if is_dm || !bound_thread {
                             zeroclaw_api::channel::ChannelConversationScope::Sender
                         } else {
                             zeroclaw_api::channel::ChannelConversationScope::ReplyTarget
