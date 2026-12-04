@@ -2,7 +2,7 @@
 
 Date: 2026-12-04
 Candidate: `vonix-agent-team-build` at commit
-`f7f5fd468d495bf9a1c79dad8f108abaf1a53723` (based on
+`5fb553eb8f709c0039c7c3f75044f77671b8cb7a` (based on
 `0aa0ae724903738d29fff76e2dfc0ea3cc885777`, with the original
 ZeroClaw foundation pinned to `6c78ba59bce6a3d5079cf0c0310488770e264ad4`)
 Scope: WP1-WP4 implementation plus successor repairs; no external effect
@@ -55,7 +55,7 @@ added a focused test. Successor Sol reviews found and drove these repairs: a con
 
 ## Latest successor verification
 
-The V21 repair addresses the final Sol finding: a failed Discord metadata lookup now remains fail-closed only when mention-only admission is enabled. With `mention_only = false`, an otherwise authorized unmentioned guild message is admitted as a top-level message even if thread lookup fails; bound-thread recovery and explicit mentions remain supported. Local V21 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `f7f5fd468d495bf9a1c79dad8f108abaf1a53723`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
+The V22 repair addresses the final Sol finding: queued turns carry the router and re-resolve the durable binding immediately before reserving the execution lease. A follow-up queued before `/mode B` persists now executes under B when B is active, while cleared bindings still use the admission marker fallback. Local V22 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `5fb553eb8f709c0039c7c3f75044f77671b8cb7a`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
 
 ## Blocked evidence
 
