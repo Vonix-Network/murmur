@@ -3576,9 +3576,16 @@ fn is_agent_scope_authorized(
     ctx: &ChannelRuntimeContext,
     msg: &zeroclaw_api::channel::ChannelMessage,
 ) -> bool {
+    is_agent_scope_authorized_for(ctx, msg, ctx.agent_alias.as_str())
+}
+
+fn is_agent_scope_authorized_for(
+    ctx: &ChannelRuntimeContext,
+    msg: &zeroclaw_api::channel::ChannelMessage,
+    agent_alias: &str,
+) -> bool {
     let channel_type = msg.channel.as_str();
     let channel_alias = msg.channel_alias.as_deref().unwrap_or(msg.channel.as_str());
-    let agent_alias = ctx.agent_alias.as_str();
     let admins: Vec<String> = ctx
         .prompt_config
         .channel_agent_scope_admins(channel_type, channel_alias, agent_alias)
@@ -5832,7 +5839,9 @@ async fn handle_runtime_command_for_delivery(
             let mode = raw_mode.trim().trim_matches('`').to_string();
             if mode.is_empty() {
                 channel_runtime_cli_string("channel-runtime-mode-empty")
-            } else if !is_agent_scope_authorized(ctx, msg) {
+            } else if (mode.eq_ignore_ascii_case("clear") || mode.eq_ignore_ascii_case("default"))
+                && !is_agent_scope_authorized(ctx, msg)
+            {
                 ::zeroclaw_log::record!(
                     WARN,
                     ::zeroclaw_log::Event::new(module_path!(), ::zeroclaw_log::Action::Reject)
@@ -5896,6 +5905,23 @@ async fn handle_runtime_command_for_delivery(
                     channel_runtime_cli_string_with_args(
                         "channel-runtime-mode-unknown",
                         &[("mode", mode.as_str())],
+                    )
+                } else if !is_agent_scope_authorized_for(ctx, msg, &mode) {
+                    ::zeroclaw_log::record!(
+                        WARN,
+                        ::zeroclaw_log::Event::new(module_path!(), ::zeroclaw_log::Action::Reject,)
+                            .with_outcome(::zeroclaw_log::EventOutcome::Failure)
+                            .with_attrs(::serde_json::json!({
+                                "sender": msg.sender.as_str(),
+                                "agent": ctx.agent_alias.as_str(),
+                                "mode": mode.as_str(),
+                                "command": "/mode",
+                            })),
+                        "operator mode switch target rejected",
+                    );
+                    channel_runtime_cli_string_with_args(
+                        "channel-runtime-mode-rejected",
+                        &[("sender", msg.sender.as_str())],
                     )
                 } else {
                     let store = ModeBindingStore::open(&defaults_snapshot.config.data_dir);
