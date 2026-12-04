@@ -1,9 +1,11 @@
 # Vonix Agent Team local build report
 
 Date: 2026-12-04  
-Candidate: `vonix-agent-team-build` at the local working tree based on
-`0aa0ae724903738d29fff76e2dfc0ea3cc885777`  
-Scope: WP1-WP4 implementation; no commit or external effect
+Candidate: `vonix-agent-team-build` at commit
+`b9d11e286f3eae8b2fd10f71f438fc32d6aefc90` (based on
+`0aa0ae724903738d29fff76e2dfc0ea3cc885777`; parent committed after the
+implementation worker left the candidate uncommitted)
+Scope: WP1-WP4 implementation; no external effect
 
 ## Commands
 
@@ -58,5 +60,6 @@ substituted for those proofs.
 
 ## Effects
 
-`EFFECTS=NOT_PERFORMED`. No commit, push, credential change, live message,
-external service call, deployment, or publication was performed.
+`EFFECTS=NOT_PERFORMED`. The local candidate commit was created; no push,
+credential change, live message, external service call, deployment, or
+publication was performed.
