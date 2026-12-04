@@ -3462,6 +3462,15 @@ impl Channel for DiscordChannel {
                             .as_ref()
                             .and_then(|resolver| resolver(&channel_id, author_id, true, is_dm))
                             .is_some();
+                    let failed_lookup_bound_conversation = thread_lookup_failed
+                        && (failed_lookup_bound_thread
+                            || self
+                                .bound_thread_resolver
+                                .as_ref()
+                                .and_then(|resolver| {
+                                    resolver(&channel_id, author_id, false, is_dm)
+                                })
+                                .is_some());
                     let thread_lookup = if thread_lookup_failed {
                         // An explicitly addressed message remains admissible
                         // even when Discord metadata is temporarily unavailable;
@@ -3469,7 +3478,7 @@ impl Channel for DiscordChannel {
                         // for an ordinary unmentioned follow-up. An unmentioned
                         // message fails closed when mention-only admission is enabled.
                         if !contains_bot_mention(content, &bot_user_id)
-                            && !failed_lookup_bound_thread
+                            && !failed_lookup_bound_conversation
                             && self.mention_only
                         {
                             continue;
