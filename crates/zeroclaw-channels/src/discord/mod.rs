@@ -3599,8 +3599,13 @@ impl Channel for DiscordChannel {
                         interruption_scope_id: thread_ts.clone(),
                         thread_ts,
                         attachments: media_attachments,
-                        subject: bound_agent_alias
-                            .map(|alias| format!("__vonix_mode_binding:{alias}")),
+                        subject: if let Some(alias) = bound_agent_alias {
+                            Some(format!("__vonix_mode_binding:{alias}"))
+                        } else if !is_dm {
+                            Some("__vonix_guild_scope".to_string())
+                        } else {
+                            None
+                        },
                         conversation_scope: if is_dm || !bound_thread {
                             zeroclaw_api::channel::ChannelConversationScope::Sender
                         } else {

@@ -388,7 +388,9 @@ impl ModeBindingStore {
             || matches!(
                 msg.conversation_scope,
                 zeroclaw_api::channel::ChannelConversationScope::ReplyTarget
-            ) {
+            )
+            || msg.subject.as_deref() == Some("__vonix_guild_scope")
+        {
             "room"
         } else {
             msg.sender.as_str()
