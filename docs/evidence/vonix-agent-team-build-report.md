@@ -2,7 +2,7 @@
 
 Date: 2026-12-04
 Candidate: `vonix-agent-team-build` at commit
-`ba298619aa661df123bf78f7c1f3702a25704007` (based on
+`439661fd7fb97b2eabb1de5177605d3555c69e06` (based on
 `0aa0ae724903738d29fff76e2dfc0ea3cc885777`, with the original
 ZeroClaw foundation pinned to `6c78ba59bce6a3d5079cf0c0310488770e264ad4`)
 Scope: WP1-WP4 implementation plus successor repairs; no external effect
@@ -55,7 +55,7 @@ added a focused test. Successor Sol reviews found and drove these repairs: a con
 
 ## Latest successor verification
 
-The V18 repair addresses the final Sol finding: `/mode <target>` now authorizes the requested target agent against the configured peer-group scope before persistence; clear/default remains authorized against the currently routed agent. Local V18 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `ba298619aa661df123bf78f7c1f3702a25704007`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
+The V19 repair addresses the final Sol finding: queued Discord messages now re-resolve the current durable binding at execution time, while retaining the admission marker only as a safe fallback when the binding was cleared. A queued follow-up therefore observes a mode switch that persisted before its execution rather than running under a stale profile context. Local V19 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `439661fd7fb97b2eabb1de5177605d3555c69e06`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
 
 ## Blocked evidence
 
