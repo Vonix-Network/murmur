@@ -1891,6 +1891,7 @@ fn conversation_memory_key_in_scope(
     sanitize_session_key(&raw)
 }
 
+#[cfg(test)]
 fn conversation_memory_key(msg: &zeroclaw_api::channel::ChannelMessage) -> String {
     conversation_memory_key_in_scope(msg, &msg.channel)
 }
@@ -1947,11 +1948,12 @@ fn runtime_conversation_history_key(
     ctx: &ChannelRuntimeContext,
     msg: &zeroclaw_api::channel::ChannelMessage,
 ) -> String {
-    if msg.channel == "webhook" && ctx.channels_by_name.contains_key("webhook") {
-        conversation_history_key_in_scope(msg, &msg.channel)
+    let scope = if msg.channel == "webhook" && ctx.channels_by_name.contains_key("webhook") {
+        msg.channel.clone()
     } else {
-        conversation_history_key(msg)
-    }
+        channel_scope(msg)
+    };
+    conversation_history_key_in_scope(msg, &format!("{scope}__agent_{}", ctx.agent_alias))
 }
 
 /// Resolve durable autosave identity from the live channel registry.
@@ -1963,14 +1965,17 @@ fn runtime_conversation_memory_key(
     ctx: &ChannelRuntimeContext,
     msg: &zeroclaw_api::channel::ChannelMessage,
 ) -> String {
-    if msg.channel == "webhook"
+    let scope = if msg.channel == "webhook"
         && msg.channel_alias.is_some()
         && !ctx.channels_by_name.contains_key("webhook")
     {
-        conversation_memory_key_in_scope(msg, &channel_scope(msg))
+        channel_scope(msg)
+    } else if msg.channel == "webhook" && ctx.channels_by_name.contains_key("webhook") {
+        msg.channel.clone()
     } else {
-        conversation_memory_key(msg)
-    }
+        channel_scope(msg)
+    };
+    conversation_memory_key_in_scope(msg, &format!("{scope}__agent_{}", ctx.agent_alias))
 }
 
 /// Debounce accumulates rapid messages into one combined turn, so its
