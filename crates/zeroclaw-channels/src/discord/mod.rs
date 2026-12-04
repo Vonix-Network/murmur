@@ -3457,7 +3457,6 @@ impl Channel for DiscordChannel {
                     };
                     let thread_lookup_failed = matches!(thread_lookup, DiscordThreadLookup::Failed);
                     let failed_lookup_bound_thread = thread_lookup_failed
-                        && contains_bot_mention(content, &bot_user_id)
                         && self
                             .bound_thread_resolver
                             .as_ref()
@@ -3466,9 +3465,10 @@ impl Channel for DiscordChannel {
                     let thread_lookup = if thread_lookup_failed {
                         // An explicitly addressed message remains admissible
                         // even when Discord metadata is temporarily unavailable;
-                        // an unmentioned message must fail closed rather than
-                        // being reinterpreted as a top-level conversation.
-                        if !contains_bot_mention(content, &bot_user_id) {
+                        // a persisted binding can also prove the thread scope
+                        // for an ordinary unmentioned follow-up. An unmentioned
+                        // message without a binding must still fail closed.
+                        if !contains_bot_mention(content, &bot_user_id) && !failed_lookup_bound_thread {
                             continue;
                         }
                         if failed_lookup_bound_thread {
