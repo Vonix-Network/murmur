@@ -1000,6 +1000,7 @@ impl ModelPickerDispatchOwnership {
 /// A turn waiting for its conversation lane.
 struct PendingTurn {
     ctx: Arc<ChannelRuntimeContext>,
+    router: AgentRouter,
     agent_generation: u64,
     msg: zeroclaw_api::channel::ChannelMessage,
     /// Immutable queue-ingress id used by picker delivery bookkeeping even
@@ -1523,6 +1524,23 @@ impl ConversationLaneRegistry {
             }
         };
 
+        // A mode command may persist a new binding while this turn waits in
+        // the conversation lane. Re-resolve immediately before reserving the
+        // execution lease so queued follow-ups use the current profile and
+        // generation, not the context captured at ingress.
+        if let Some(ctx) = turn.router.resolve(&turn.msg) {
+            turn.ctx = ctx;
+            turn.agent_generation = turn
+                .router
+                .turn_generations
+                .get(turn.ctx.agent_alias.as_str())
+                .copied()
+                .unwrap_or_else(|| {
+                    turn.router
+                        .agent_lifecycle
+                        .alias_generation(turn.ctx.agent_alias.as_str())
+                });
+        }
         let Some(turn_lease) =
             self.reserve_turn(turn.ctx.agent_alias.as_str(), turn.agent_generation)
         else {
@@ -12029,7 +12047,8 @@ async fn run_conversation_turn(
     turn_lease: Arc<zeroclaw_runtime::live_config_authority::AgentTurnLease>,
 ) {
     let PendingTurn {
-        ctx,
+        ctx: initial_ctx,
+        router,
         msg,
         delivery_message_id,
         dispatch_ownership,
@@ -12037,6 +12056,7 @@ async fn run_conversation_turn(
         pending_work,
         ..
     } = turn;
+    let ctx = router.resolve(&msg).unwrap_or(initial_ctx);
     let execution_permit = permit;
 
     let Some(registration) = registration else {
@@ -13076,6 +13096,7 @@ async fn run_message_dispatch_loop_until_cancelled(
                     let source_key = conversation_history_key(&msg);
                     let inbound = InboundTurn {
                         turn: Box::new(PendingTurn {
+                            router: router.clone(),
                             agent_generation: router
                                 .turn_generations
                                 .get(ctx.agent_alias.as_str())
@@ -13148,6 +13169,7 @@ async fn run_message_dispatch_loop_until_cancelled(
             Arc::clone(&notice_tasks),
             InboundSlot::Ready(InboundTurn {
                 turn: Box::new(PendingTurn {
+                    router: router.clone(),
                     agent_generation: router
                         .turn_generations
                         .get(ctx.agent_alias.as_str())
@@ -41197,7 +41219,8 @@ BTC is currently around $65,000 based on latest tool output."#
         let msg = shared_topic_message("alice", "m1", "canceled during admission");
         let delivery_message_id = msg.id.clone();
         let turn = Box::new(PendingTurn {
-            ctx,
+            ctx: Arc::clone(&ctx),
+            router: AgentRouter::single(Arc::clone(&ctx)),
             agent_generation: 0,
             msg,
             dispatch_ownership: ModelPickerDispatchOwnership::hold(&delivery_message_id),
@@ -41262,6 +41285,7 @@ BTC is currently around $65,000 based on latest tool output."#
         };
         let turn = Box::new(PendingTurn {
             ctx: Arc::clone(&ctx),
+            router: router.clone(),
             agent_generation: generation,
             msg,
             dispatch_ownership: ModelPickerDispatchOwnership::hold(&delivery_message_id),
@@ -45820,6 +45844,7 @@ BTC is currently around $65,000 based on latest tool output."#
         let delivery_message_id = selection.id.clone();
         let turn = Box::new(PendingTurn {
             ctx: Arc::clone(&runtime_ctx),
+            router: AgentRouter::single(Arc::clone(&runtime_ctx)),
             agent_generation: 0,
             msg: selection.clone(),
             dispatch_ownership: ModelPickerDispatchOwnership::hold(&delivery_message_id),
