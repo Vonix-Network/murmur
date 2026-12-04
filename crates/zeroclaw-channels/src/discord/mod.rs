@@ -109,7 +109,8 @@ pub struct DiscordChannel {
     /// Resolves whether a Discord conversation already has an explicit Vonix
     /// mode binding. Bound conversations bypass mention-only admission;
     /// unbound guild channels retain the existing mention gate.
-    bound_thread_resolver: Option<Arc<dyn Fn(&str, &str, bool) -> Option<String> + Send + Sync>>,
+    bound_thread_resolver:
+        Option<Arc<dyn Fn(&str, &str, bool, bool) -> Option<String> + Send + Sync>>,
     intents_mask_override: Option<u64>,
     /// Which inbound reactions to record (config `reaction_notifications`).
     /// Anything other than `Off` adds the two reaction intents to the
@@ -284,7 +285,7 @@ impl DiscordChannel {
     /// admission. The resolver must be read-only and fail closed.
     pub fn with_bound_thread_resolver(
         mut self,
-        resolver: Arc<dyn Fn(&str, &str, bool) -> Option<String> + Send + Sync>,
+        resolver: Arc<dyn Fn(&str, &str, bool, bool) -> Option<String> + Send + Sync>,
     ) -> Self {
         self.bound_thread_resolver = Some(resolver);
         self
@@ -3468,6 +3469,7 @@ impl Channel for DiscordChannel {
                                 &channel_id,
                                 author_id,
                                 matches!(&thread_lookup, DiscordThreadLookup::Thread { .. }),
+                                is_dm,
                             )
                         });
                     let bound_thread = bound_agent_alias.is_some();
@@ -3570,6 +3572,11 @@ impl Channel for DiscordChannel {
                         attachments: media_attachments,
                         subject: bound_agent_alias
                             .map(|alias| format!("__vonix_mode_binding:{alias}")),
+                        conversation_scope: if is_dm {
+                            zeroclaw_api::channel::ChannelConversationScope::Sender
+                        } else {
+                            zeroclaw_api::channel::ChannelConversationScope::ReplyTarget
+                        },
                         ..Default::default()
                     };
                     if tx.send(channel_msg).await.is_err() {

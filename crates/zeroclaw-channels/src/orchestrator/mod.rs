@@ -384,7 +384,11 @@ impl ModeBindingStore {
         // Thread bindings are exact to a bot alias, room, and thread. DMs have
         // no Discord thread id, so they are scoped to the bot, DM, and user.
         let thread = msg.thread_ts.as_deref().unwrap_or("dm");
-        let sender = if msg.thread_ts.is_some() {
+        let sender = if msg.thread_ts.is_some()
+            || matches!(
+                msg.conversation_scope,
+                zeroclaw_api::channel::ChannelConversationScope::ReplyTarget
+            ) {
             "room"
         } else {
             msg.sender.as_str()
@@ -14920,8 +14924,8 @@ fn build_configured_discord_channel(
     let mode_bindings = ModeBindingStore::open(&config.data_dir);
     let mode_alias = alias.to_string();
     let binding_config = config_arc.clone();
-    let bound_thread_resolver: Arc<dyn Fn(&str, &str, bool) -> Option<String> + Send + Sync> =
-        Arc::new(move |conversation_id, sender, is_thread| {
+    let bound_thread_resolver: Arc<dyn Fn(&str, &str, bool, bool) -> Option<String> + Send + Sync> =
+        Arc::new(move |conversation_id, sender, is_thread, is_dm| {
             let binding_is_active = |message: &ChannelMessage| {
                 mode_bindings.lookup(message).and_then(|bound_alias| {
                     binding_config
@@ -14938,6 +14942,11 @@ fn build_configured_discord_channel(
                 reply_target: conversation_id.to_string(),
                 sender: sender.to_string(),
                 thread_ts: is_thread.then(|| conversation_id.to_string()),
+                conversation_scope: if is_dm {
+                    zeroclaw_api::channel::ChannelConversationScope::Sender
+                } else {
+                    zeroclaw_api::channel::ChannelConversationScope::ReplyTarget
+                },
                 ..ChannelMessage::default()
             };
             binding_is_active(&message)
