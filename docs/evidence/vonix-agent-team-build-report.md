@@ -2,7 +2,7 @@
 
 Date: 2026-12-04
 Candidate: `vonix-agent-team-build` at commit
-`6fc0eb35ca75920abde39bb081ce9b262a0d672e` (based on
+`347f2957508a597ce221ad9dbde02eb48c6faf64` (based on
 `0aa0ae724903738d29fff76e2dfc0ea3cc885777`, with the original
 ZeroClaw foundation pinned to `6c78ba59bce6a3d5079cf0c0310488770e264ad4`)
 Scope: WP1-WP4 implementation plus successor repairs; no external effect
@@ -55,7 +55,7 @@ added a focused test. Successor Sol reviews found and drove these repairs: a con
 
 ## Latest successor verification
 
-The V24 repair addresses the final Sol finding: the durable-binding re-resolution now occurs once, immediately before lifecycle lease reservation, and the same resolved context is carried into execution. The worker no longer performs a second binding read that could mismatch the reserved alias and generation under concurrent guild traffic. Local V24 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `6fc0eb35ca75920abde39bb081ce9b262a0d672e`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
+The V25 repair addresses the final Sol finding: autosave keys preserve the established singleton-webhook key, while multi-webhook shared-agent autosaves retain each listener alias and remain distinct. The existing canonical-history identity regression now passes. Local V25 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, seven targeted tests (including the shared-agent webhook autosave regression), and `git diff --check`. Exact candidate HEAD is `347f2957508a597ce221ad9dbde02eb48c6faf64`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
 
 ## Blocked evidence
 
