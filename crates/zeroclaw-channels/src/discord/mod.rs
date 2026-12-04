@@ -3467,8 +3467,11 @@ impl Channel for DiscordChannel {
                         // even when Discord metadata is temporarily unavailable;
                         // a persisted binding can also prove the thread scope
                         // for an ordinary unmentioned follow-up. An unmentioned
-                        // message without a binding must still fail closed.
-                        if !contains_bot_mention(content, &bot_user_id) && !failed_lookup_bound_thread {
+                        // message fails closed when mention-only admission is enabled.
+                        if !contains_bot_mention(content, &bot_user_id)
+                            && !failed_lookup_bound_thread
+                            && self.mention_only
+                        {
                             continue;
                         }
                         if failed_lookup_bound_thread {
