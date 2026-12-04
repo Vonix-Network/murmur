@@ -2,7 +2,7 @@
 
 Date: 2026-12-04
 Candidate: `vonix-agent-team-build` at commit
-`943eb50b2697053ab0d6e278aeddc73c04d1495f` (based on
+`17fcb3e88a00db443e5b25d0646086753ac759df` (based on
 `0aa0ae724903738d29fff76e2dfc0ea3cc885777`, with the original
 ZeroClaw foundation pinned to `6c78ba59bce6a3d5079cf0c0310488770e264ad4`)
 Scope: WP1-WP4 implementation plus successor repairs; no external effect
@@ -51,13 +51,7 @@ The first independent Sol review of commit `92f0f1deb97d8d2324a4f9913ca937419545
 found a terminal Discord ingress defect: mention-only admission dropped ordinary
 messages in explicitly bound guild threads. Commit
 `2e0cc13e2df45738213988b81caaf5f7ae28db7d` resolved admission before the gate and
-added a focused test. A fresh Sol review of that successor found a separate
-terminal concurrency defect: separate `ModeBindingStore` instances could lose
-one command's update during concurrent read-modify-write persistence. Commit
-`943eb50b2697053ab0d6e278aeddc73c04d1495f` adds a process-wide per-path lock held
-across refresh, mutation, and atomic rename, plus a shared-lock regression assertion.
-A fresh final Sol review of this exact report commit remains required before Hermes
-acceptance.
+added a focused test. A fresh Sol review of that successor found a separate terminal concurrency defect: separate `ModeBindingStore` instances could lose one command's update during concurrent read-modify-write persistence. Commit `943eb50b2697053ab0d6e278aeddc73c04d1495f` adds a process-wide per-path lock held across refresh, mutation, and atomic rename, plus a shared-lock regression assertion. A fresh Sol review of that successor found a third terminal configured-bot isolation defect: when `listen_to_bots` was enabled, a configured bot author could pass admission and mention another configured bot. Commit `17fcb3e88a00db443e5b25d0646086753ac759df` rejects every known configured bot author before the `listen_to_bots` exception and adds a focused regression test. A fresh final Sol review of this exact report commit remains required before Hermes acceptance.
 
 ## Blocked evidence
 
