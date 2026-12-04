@@ -3455,7 +3455,8 @@ impl Channel for DiscordChannel {
                     } else {
                         self.thread_lookup(&client, &channel_id).await
                     };
-                    let thread_lookup = if matches!(thread_lookup, DiscordThreadLookup::Failed) {
+                    let thread_lookup_failed = matches!(thread_lookup, DiscordThreadLookup::Failed);
+                    let thread_lookup = if thread_lookup_failed {
                         // An explicitly addressed message remains admissible
                         // even when Discord metadata is temporarily unavailable;
                         // an unmentioned message must fail closed rather than
@@ -3499,6 +3500,14 @@ impl Channel for DiscordChannel {
                     ) else {
                         continue;
                     };
+                    if thread_lookup_failed
+                        && normalize_discord_command_content(&clean_content, &bot_user_id)
+                            .starts_with("/mode")
+                    {
+                        // Never persist a mode command against an uncertain
+                        // top-level scope; retry after Discord metadata recovers.
+                        continue;
+                    }
 
                     let (attachment_text, media_attachments) = process_attachments(
                         &atts,
