@@ -90,10 +90,10 @@ pub struct DiscordChannel {
     /// User IDs derived from the configured Discord bot aliases. Mentioning a
     /// different configured bot must not wake this channel instance.
     known_bot_ids: Arc<Vec<String>>,
-    /// Resolves whether a Discord thread already has an explicit Vonix mode
-    /// binding. Bound threads bypass mention-only admission; unbound guild
-    /// channels retain the existing mention gate.
-    bound_thread_resolver: Option<Arc<dyn Fn(&str) -> bool + Send + Sync>>,
+    /// Resolves whether a Discord conversation already has an explicit Vonix
+    /// mode binding. Bound conversations bypass mention-only admission;
+    /// unbound guild channels retain the existing mention gate.
+    bound_thread_resolver: Option<Arc<dyn Fn(&str, &str) -> bool + Send + Sync>>,
     intents_mask_override: Option<u64>,
     /// Which inbound reactions to record (config `reaction_notifications`).
     /// Anything other than `Off` adds the two reaction intents to the
@@ -268,7 +268,7 @@ impl DiscordChannel {
     /// admission. The resolver must be read-only and fail closed.
     pub fn with_bound_thread_resolver(
         mut self,
-        resolver: Arc<dyn Fn(&str) -> bool + Send + Sync>,
+        resolver: Arc<dyn Fn(&str, &str) -> bool + Send + Sync>,
     ) -> Self {
         self.bound_thread_resolver = Some(resolver);
         self
@@ -3395,11 +3395,10 @@ impl Channel for DiscordChannel {
                     } else {
                         self.thread_parent(&client, &channel_id).await
                     };
-                    let bound_thread = thread_parent.is_some()
-                        && self
-                            .bound_thread_resolver
-                            .as_ref()
-                            .is_some_and(|resolver| resolver(&channel_id));
+                    let bound_thread = self
+                        .bound_thread_resolver
+                        .as_ref()
+                        .is_some_and(|resolver| resolver(&channel_id, author_id));
                     let effective_mention_only = mention_only_admission_enabled(
                         self.mention_only,
                         is_dm,

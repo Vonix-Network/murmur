@@ -14901,16 +14901,24 @@ fn build_configured_discord_channel(
     let known_bot_ids = configured_discord_bot_ids(config);
     let mode_bindings = ModeBindingStore::open(&config.data_dir);
     let mode_alias = alias.to_string();
-    let bound_thread_resolver: Arc<dyn Fn(&str) -> bool + Send + Sync> =
-        Arc::new(move |thread_id| {
-            let message = ChannelMessage {
+    let bound_thread_resolver: Arc<dyn Fn(&str, &str) -> bool + Send + Sync> =
+        Arc::new(move |conversation_id, sender| {
+            let thread_message = ChannelMessage {
                 channel: "discord".to_string(),
                 channel_alias: Some(mode_alias.clone()),
-                reply_target: thread_id.to_string(),
-                thread_ts: Some(thread_id.to_string()),
+                reply_target: conversation_id.to_string(),
+                sender: sender.to_string(),
+                thread_ts: Some(conversation_id.to_string()),
                 ..ChannelMessage::default()
             };
-            mode_bindings.lookup(&message).is_some()
+            if mode_bindings.lookup(&thread_message).is_some() {
+                return true;
+            }
+            let conversation_message = ChannelMessage {
+                thread_ts: None,
+                ..thread_message
+            };
+            mode_bindings.lookup(&conversation_message).is_some()
         });
     let peer_resolver: Arc<dyn Fn() -> Vec<String> + Send + Sync> = {
         let cfg_arc = config_arc.clone();
