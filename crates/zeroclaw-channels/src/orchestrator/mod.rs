@@ -1893,7 +1893,6 @@ fn conversation_memory_key_in_scope(
     sanitize_session_key(&raw)
 }
 
-#[cfg(test)]
 fn conversation_memory_key(msg: &zeroclaw_api::channel::ChannelMessage) -> String {
     conversation_memory_key_in_scope(msg, &msg.channel)
 }
@@ -1950,11 +1949,17 @@ fn runtime_conversation_history_key(
     ctx: &ChannelRuntimeContext,
     msg: &zeroclaw_api::channel::ChannelMessage,
 ) -> String {
-    if msg.channel == "webhook" && ctx.channels_by_name.contains_key("webhook") {
-        conversation_history_key_in_scope(msg, &msg.channel)
-    } else {
+    if msg
+        .subject
+        .as_deref()
+        .is_some_and(|subject| subject.starts_with("__vonix_mode_binding:"))
+    {
         let scope = channel_scope(msg);
         conversation_history_key_in_scope(msg, &format!("{scope}__agent_{}", ctx.agent_alias))
+    } else if msg.channel == "webhook" && ctx.channels_by_name.contains_key("webhook") {
+        conversation_history_key_in_scope(msg, &msg.channel)
+    } else {
+        conversation_history_key(msg)
     }
 }
 
@@ -1967,11 +1972,17 @@ fn runtime_conversation_memory_key(
     ctx: &ChannelRuntimeContext,
     msg: &zeroclaw_api::channel::ChannelMessage,
 ) -> String {
-    if msg.channel == "webhook" && ctx.channels_by_name.contains_key("webhook") {
-        conversation_memory_key_in_scope(msg, &msg.channel)
-    } else {
+    if msg
+        .subject
+        .as_deref()
+        .is_some_and(|subject| subject.starts_with("__vonix_mode_binding:"))
+    {
         let scope = channel_scope(msg);
         conversation_memory_key_in_scope(msg, &format!("{scope}__agent_{}", ctx.agent_alias))
+    } else if msg.channel == "webhook" && ctx.channels_by_name.contains_key("webhook") {
+        conversation_memory_key_in_scope(msg, &msg.channel)
+    } else {
+        conversation_memory_key(msg)
     }
 }
 
