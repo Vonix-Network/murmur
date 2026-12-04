@@ -3455,11 +3455,18 @@ impl Channel for DiscordChannel {
                     } else {
                         self.thread_lookup(&client, &channel_id).await
                     };
-                    if matches!(thread_lookup, DiscordThreadLookup::Failed) {
-                        // Do not reinterpret an unavailable Discord lookup as a
-                        // top-level channel. Retry on the next event instead.
-                        continue;
-                    }
+                    let thread_lookup = if matches!(thread_lookup, DiscordThreadLookup::Failed) {
+                        // An explicitly addressed message remains admissible
+                        // even when Discord metadata is temporarily unavailable;
+                        // an unmentioned message must fail closed rather than
+                        // being reinterpreted as a top-level conversation.
+                        if !contains_bot_mention(content, &bot_user_id) {
+                            continue;
+                        }
+                        DiscordThreadLookup::NotThread
+                    } else {
+                        thread_lookup
+                    };
                     let thread_parent = thread_lookup.parent();
                     let bound_agent_alias = self
                         .bound_thread_resolver
