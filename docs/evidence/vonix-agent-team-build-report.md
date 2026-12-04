@@ -2,7 +2,7 @@
 
 Date: 2026-12-04
 Candidate: `vonix-agent-team-build` at commit
-`42e365af3bad3944c7c243abc4e3032e80f85b66` (based on
+`ba298619aa661df123bf78f7c1f3702a25704007` (based on
 `0aa0ae724903738d29fff76e2dfc0ea3cc885777`, with the original
 ZeroClaw foundation pinned to `6c78ba59bce6a3d5079cf0c0310488770e264ad4`)
 Scope: WP1-WP4 implementation plus successor repairs; no external effect
@@ -55,7 +55,7 @@ added a focused test. Successor Sol reviews found and drove these repairs: a con
 
 ## Latest successor verification
 
-The V17 repair addresses the final Sol finding: when Discord thread metadata lookup fails on a cold cache, a persisted binding is consulted before admission. Ordinary unmentioned follow-ups in a bound thread are therefore admitted as thread messages; unmentioned messages without a binding remain fail-closed. Local V17 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `42e365af3bad3944c7c243abc4e3032e80f85b66`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
+The V18 repair addresses the final Sol finding: `/mode <target>` now authorizes the requested target agent against the configured peer-group scope before persistence; clear/default remains authorized against the currently routed agent. Local V18 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `ba298619aa661df123bf78f7c1f3702a25704007`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
 
 ## Blocked evidence
 
