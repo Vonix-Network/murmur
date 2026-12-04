@@ -14884,6 +14884,19 @@ fn build_configured_discord_channel(
     dc: &zeroclaw_config::schema::DiscordConfig,
 ) -> DiscordChannel {
     let known_bot_ids = configured_discord_bot_ids(config);
+    let mode_bindings = ModeBindingStore::open(&config.data_dir);
+    let mode_alias = alias.to_string();
+    let bound_thread_resolver: Arc<dyn Fn(&str) -> bool + Send + Sync> =
+        Arc::new(move |thread_id| {
+            let message = ChannelMessage {
+                channel: "discord".to_string(),
+                channel_alias: Some(mode_alias.clone()),
+                reply_target: thread_id.to_string(),
+                thread_ts: Some(thread_id.to_string()),
+                ..ChannelMessage::default()
+            };
+            mode_bindings.lookup(&message).is_some()
+        });
     let peer_resolver: Arc<dyn Fn() -> Vec<String> + Send + Sync> = {
         let cfg_arc = config_arc.clone();
         let alias = alias.to_string();
@@ -14900,6 +14913,7 @@ fn build_configured_discord_channel(
     )
     .with_presence(dc.presence.clone())
     .with_known_bot_ids(known_bot_ids)
+    .with_bound_thread_resolver(bound_thread_resolver)
     .with_channel_ids(dc.channel_ids.clone())
     .with_workspace_dir(config.channel_workspace_dir(&channel_key))
     .with_streaming(
@@ -58191,6 +58205,7 @@ Done."#;
         AgentRouter {
             by_agent: Arc::new(HashMap::new()),
             owner_by_channel_key: Arc::new(HashMap::new()),
+            mode_bindings: None,
             single_ctx: None,
             sop_engine: None,
             sop_audit: None,
@@ -58300,6 +58315,7 @@ Done."#;
             sop_driver_sink: None,
             by_agent: Arc::new(HashMap::new()),
             owner_by_channel_key: Arc::new(HashMap::new()),
+            mode_bindings: None,
             single_ctx: None,
             sop_engine: Some(Arc::clone(&engine)),
             sop_audit: None,

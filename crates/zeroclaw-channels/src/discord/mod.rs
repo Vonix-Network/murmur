@@ -90,6 +90,10 @@ pub struct DiscordChannel {
     /// User IDs derived from the configured Discord bot aliases. Mentioning a
     /// different configured bot must not wake this channel instance.
     known_bot_ids: Arc<Vec<String>>,
+    /// Resolves whether a Discord thread already has an explicit Vonix mode
+    /// binding. Bound threads bypass mention-only admission; unbound guild
+    /// channels retain the existing mention gate.
+    bound_thread_resolver: Option<Arc<dyn Fn(&str) -> bool + Send + Sync>>,
     intents_mask_override: Option<u64>,
     /// Which inbound reactions to record (config `reaction_notifications`).
     /// Anything other than `Off` adds the two reaction intents to the
@@ -182,6 +186,7 @@ impl DiscordChannel {
             mention_only,
             presence: None,
             known_bot_ids: Arc::new(Vec::new()),
+            bound_thread_resolver: None,
             intents_mask_override: None,
             reaction_scope: zeroclaw_config::schema::DiscordReactionScope::Off,
             typing_handles: Mutex::new(HashMap::new()),
@@ -256,6 +261,16 @@ impl DiscordChannel {
     /// Provide the other configured bot IDs for addressed-bot isolation.
     pub fn with_known_bot_ids(mut self, bot_ids: Vec<String>) -> Self {
         self.known_bot_ids = Arc::new(bot_ids);
+        self
+    }
+
+    /// Provide the live mode-binding lookup used before mention-only
+    /// admission. The resolver must be read-only and fail closed.
+    pub fn with_bound_thread_resolver(
+        mut self,
+        resolver: Arc<dyn Fn(&str) -> bool + Send + Sync>,
+    ) -> Self {
+        self.bound_thread_resolver = Some(resolver);
         self
     }
 
@@ -1583,6 +1598,10 @@ fn message_addresses_other_bot(
 
 fn is_conversational_message_type(message_type: u64) -> bool {
     matches!(message_type, 0 | 19)
+}
+
+fn mention_only_admission_enabled(mention_only: bool, is_dm: bool, bound_thread: bool) -> bool {
+    mention_only && !is_dm && !bound_thread
 }
 
 fn admit_discord_message(
@@ -3356,7 +3375,30 @@ impl Channel for DiscordChannel {
                     // inherently private and implicitly addressed to the bot, so bypass
                     // the mention gate — requiring a @mention in a DM is never correct.
                     let is_dm = d.get("guild_id").is_none();
-                    let effective_mention_only = self.mention_only && !is_dm;
+                    let client = self.http_client();
+                    let channel_id = d
+                        .get("channel_id")
+                        .and_then(|c| c.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    // Resolve the thread before admission. A bound thread must
+                    // receive ordinary replies without a repeated @mention,
+                    // while an unbound guild channel remains mention-only.
+                    let thread_parent = if is_dm || channel_id.is_empty() {
+                        None
+                    } else {
+                        self.thread_parent(&client, &channel_id).await
+                    };
+                    let bound_thread = thread_parent.is_some()
+                        && self
+                            .bound_thread_resolver
+                            .as_ref()
+                            .is_some_and(|resolver| resolver(&channel_id));
+                    let effective_mention_only = mention_only_admission_enabled(
+                        self.mention_only,
+                        is_dm,
+                        bound_thread,
+                    );
                     let atts = d
                         .get("attachments")
                         .and_then(|a| a.as_array())
@@ -3372,7 +3414,6 @@ impl Channel for DiscordChannel {
                         continue;
                     };
 
-                    let client = self.http_client();
                     let (attachment_text, media_attachments) = process_attachments(
                         &atts,
                         &client,
@@ -3385,12 +3426,6 @@ impl Channel for DiscordChannel {
                     } else {
                         format!("{clean_content}\n\n[Attachments]\n{attachment_text}")
                     };
-
-                    let channel_id = d
-                        .get("channel_id")
-                        .and_then(|c| c.as_str())
-                        .unwrap_or("")
-                        .to_string();
 
                     // Intercept approval replies before forwarding to the agent.
                     if let Some(resolution) = self
@@ -3432,14 +3467,7 @@ impl Channel for DiscordChannel {
                         });
                     }
 
-                    let thread_ts = if channel_id.is_empty() {
-                        None
-                    } else if self.thread_parent(&client, &channel_id).await.is_some()
-                    {
-                        Some(channel_id.clone())
-                    } else {
-                        None
-                    };
+                    let thread_ts = thread_parent.map(|_| channel_id.clone());
 
                     let channel_msg = ChannelMessage {
                         id: if message_id.is_empty() {
@@ -4273,6 +4301,13 @@ impl Channel for DiscordChannel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bound_thread_bypasses_mention_only_admission() {
+        assert!(!mention_only_admission_enabled(true, false, true));
+        assert!(mention_only_admission_enabled(true, false, false));
+        assert!(!mention_only_admission_enabled(true, true, false));
+    }
 
     #[test]
     fn effective_recipient_prefers_per_message_target() {
