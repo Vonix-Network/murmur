@@ -65,6 +65,22 @@ mod slash;
 pub use slash::discord_slash_specs_from_skills;
 pub(crate) use slash::*;
 
+#[derive(Clone, Debug)]
+enum DiscordThreadLookup {
+    Thread { parent_id: String },
+    NotThread,
+    Failed,
+}
+
+impl DiscordThreadLookup {
+    fn parent(&self) -> Option<String> {
+        match self {
+            Self::Thread { parent_id } => Some(parent_id.clone()),
+            Self::NotThread | Self::Failed => None,
+        }
+    }
+}
+
 /// Discord channel — connects via Gateway WebSocket for real-time messages
 pub struct DiscordChannel {
     bot_token: String,
@@ -131,7 +147,7 @@ pub struct DiscordChannel {
     /// Seconds to wait for an operator reply to a `request_approval` prompt
     /// before treating the silence as a deny. Default 300.
     approval_timeout_secs: u64,
-    thread_channels: Arc<AsyncMutex<HashMap<String, Option<String>>>>,
+    thread_channels: Arc<AsyncMutex<HashMap<String, DiscordThreadLookup>>>,
     /// Ephemeral Discord gateway session state for Resume across reconnects.
     gateway_session: Mutex<DiscordGatewaySession>,
     /// When true, register and serve Discord slash commands (e.g. `/ask`)
@@ -871,8 +887,16 @@ impl DiscordChannel {
         base64_decode(part)
     }
 
+    async fn thread_lookup(
+        &self,
+        client: &reqwest::Client,
+        channel_id: &str,
+    ) -> DiscordThreadLookup {
+        discord_thread_lookup(client, &self.bot_token, &self.thread_channels, channel_id).await
+    }
+
     async fn thread_parent(&self, client: &reqwest::Client, channel_id: &str) -> Option<String> {
-        discord_thread_parent(client, &self.bot_token, &self.thread_channels, channel_id).await
+        self.thread_lookup(client, channel_id).await.parent()
     }
 
     /// Apply the trust-boundary / delivery-failure emoji reactions to the
@@ -1666,12 +1690,12 @@ fn base64_decode(input: &str) -> Option<String> {
 
 /// Free-function form of the thread-parent lookup so spawned tasks (which
 /// cannot borrow the channel) share the same cache and semantics.
-async fn discord_thread_parent(
+async fn discord_thread_lookup(
     client: &reqwest::Client,
     bot_token: &str,
-    thread_channels: &Arc<AsyncMutex<HashMap<String, Option<String>>>>,
+    thread_channels: &Arc<AsyncMutex<HashMap<String, DiscordThreadLookup>>>,
     channel_id: &str,
-) -> Option<String> {
+) -> DiscordThreadLookup {
     {
         let cache = thread_channels.lock().await;
         if let Some(value) = cache.get(channel_id) {
@@ -1714,12 +1738,17 @@ async fn discord_thread_parent(
             .and_then(serde_json::Value::as_u64)
             .map(is_thread_channel_type)
             .unwrap_or(false);
-        Ok::<Option<String>, anyhow::Error>(if is_thread {
-            body.get("parent_id")
+        Ok::<DiscordThreadLookup, anyhow::Error>(if is_thread {
+            match body
+                .get("parent_id")
                 .and_then(serde_json::Value::as_str)
                 .map(str::to_string)
+            {
+                Some(parent_id) => DiscordThreadLookup::Thread { parent_id },
+                None => DiscordThreadLookup::Failed,
+            }
         } else {
-            None
+            DiscordThreadLookup::NotThread
         })
     };
     let result = match tokio::time::timeout(THREAD_LOOKUP_TIMEOUT, lookup).await {
@@ -1733,11 +1762,11 @@ async fn discord_thread_parent(
                     ),
                 "channel lookup failed"
             );
-            return None;
+            DiscordThreadLookup::Failed
         }
         Err(_) => {
             ::zeroclaw_log::record!(DEBUG, ::zeroclaw_log::Event::new(module_path!(), ::zeroclaw_log::Action::Note).with_attrs(::serde_json::json!({"channel_id": channel_id, "timeout_secs": THREAD_LOOKUP_TIMEOUT.as_secs()})), "channel lookup timed out");
-            return None;
+            DiscordThreadLookup::Failed
         }
     };
 
@@ -1749,7 +1778,7 @@ async fn discord_thread_parent(
 }
 
 async fn discord_thread_parent_cached(
-    thread_channels: &Arc<AsyncMutex<HashMap<String, Option<String>>>>,
+    thread_channels: &Arc<AsyncMutex<HashMap<String, DiscordThreadLookup>>>,
     channel_id: &str,
 ) -> Option<String> {
     thread_channels
@@ -1757,7 +1786,7 @@ async fn discord_thread_parent_cached(
         .await
         .get(channel_id)
         .cloned()
-        .flatten()
+        .and_then(|lookup| lookup.parent())
 }
 
 // Discord gateway intent bits (API v10) — the ones zeroclaw consumes or
@@ -2576,13 +2605,14 @@ impl Channel for DiscordChannel {
                                             && !interaction_channel.is_empty()
                                             && !channel_filter.iter().any(|c| c == &interaction_channel)
                                         {
-                                            discord_thread_parent(
+                                            discord_thread_lookup(
                                                 &client,
                                                 &bot_token,
                                                 &thread_channels,
                                                 &interaction_channel,
                                             )
                                             .await
+                                            .parent()
                                         } else {
                                             None
                                         };
@@ -2788,13 +2818,14 @@ impl Channel for DiscordChannel {
                                             && !interaction_channel.is_empty()
                                             && !channel_filter.iter().any(|c| c == &interaction_channel)
                                         {
-                                            discord_thread_parent(
+                                            discord_thread_lookup(
                                                 &client,
                                                 &bot_token,
                                                 &thread_channels,
                                                 &interaction_channel,
                                             )
                                             .await
+                                            .parent()
                                         } else {
                                             None
                                         };
@@ -3390,16 +3421,21 @@ impl Channel for DiscordChannel {
                     // Resolve the thread before admission. A bound thread must
                     // receive ordinary replies without a repeated @mention,
                     // while an unbound guild channel remains mention-only.
-                    let thread_parent = if is_dm || channel_id.is_empty() {
-                        None
+                    let thread_lookup = if is_dm || channel_id.is_empty() {
+                        DiscordThreadLookup::NotThread
                     } else {
-                        self.thread_parent(&client, &channel_id).await
+                        self.thread_lookup(&client, &channel_id).await
                     };
+                    let thread_parent = thread_lookup.parent();
                     let bound_thread = self
                         .bound_thread_resolver
                         .as_ref()
                         .is_some_and(|resolver| {
-                            resolver(&channel_id, author_id, thread_parent.is_some())
+                            resolver(
+                                &channel_id,
+                                author_id,
+                                matches!(&thread_lookup, DiscordThreadLookup::Thread { .. }),
+                            )
                         });
                     let effective_mention_only = mention_only_admission_enabled(
                         self.mention_only,
@@ -8685,12 +8721,17 @@ mod tests {
         // message returns that parent; a channel cached as a non-thread, or one
         // never looked up, returns None. No client/token is reachable here, so a
         // non-None result can only have come from the cache (never a REST probe).
-        let cache: Arc<AsyncMutex<HashMap<String, Option<String>>>> =
+        let cache: Arc<AsyncMutex<HashMap<String, DiscordThreadLookup>>> =
             Arc::new(AsyncMutex::new(HashMap::new()));
         {
             let mut c = cache.lock().await;
-            c.insert("thread1".to_string(), Some("parentA".to_string()));
-            c.insert("plain1".to_string(), None);
+            c.insert(
+                "thread1".to_string(),
+                DiscordThreadLookup::Thread {
+                    parent_id: "parentA".to_string(),
+                },
+            );
+            c.insert("plain1".to_string(), DiscordThreadLookup::NotThread);
         }
         assert_eq!(
             discord_thread_parent_cached(&cache, "thread1").await,
@@ -8713,12 +8754,14 @@ mod tests {
     async fn autocomplete_authorizes_parent_allowlisted_thread_only_when_cached() {
         let peers = s(&["*"]);
         let channel_filter = s(&["parentA"]); // allowlist the PARENT only
-        let cache: Arc<AsyncMutex<HashMap<String, Option<String>>>> =
+        let cache: Arc<AsyncMutex<HashMap<String, DiscordThreadLookup>>> =
             Arc::new(AsyncMutex::new(HashMap::new()));
-        cache
-            .lock()
-            .await
-            .insert("thread_cached".to_string(), Some("parentA".to_string()));
+        cache.lock().await.insert(
+            "thread_cached".to_string(),
+            DiscordThreadLookup::Thread {
+                parent_id: "parentA".to_string(),
+            },
+        );
 
         // Thread whose parent is cached + allowlisted → autocomplete authorized.
         let parent = discord_thread_parent_cached(&cache, "thread_cached").await;
