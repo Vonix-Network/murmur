@@ -2,7 +2,7 @@
 
 Date: 2026-12-04
 Candidate: `vonix-agent-team-build` at commit
-`ff93288da0c821171db559a939318bf502572405` (based on
+`6fc0eb35ca75920abde39bb081ce9b262a0d672e` (based on
 `0aa0ae724903738d29fff76e2dfc0ea3cc885777`, with the original
 ZeroClaw foundation pinned to `6c78ba59bce6a3d5079cf0c0310488770e264ad4`)
 Scope: WP1-WP4 implementation plus successor repairs; no external effect
@@ -55,7 +55,7 @@ added a focused test. Successor Sol reviews found and drove these repairs: a con
 
 ## Latest successor verification
 
-The V23 repair addresses the final Sol finding: failed thread metadata lookup now probes both a persisted thread binding and a persisted top-level room binding before applying mention-only fail-closed behavior. A bound room follow-up therefore remains admissible after a cold-cache lookup failure and is routed as a top-level Discord conversation. Local V23 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `ff93288da0c821171db559a939318bf502572405`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
+The V24 repair addresses the final Sol finding: the durable-binding re-resolution now occurs once, immediately before lifecycle lease reservation, and the same resolved context is carried into execution. The worker no longer performs a second binding read that could mismatch the reserved alias and generation under concurrent guild traffic. Local V24 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `6fc0eb35ca75920abde39bb081ce9b262a0d672e`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
 
 ## Blocked evidence
 
