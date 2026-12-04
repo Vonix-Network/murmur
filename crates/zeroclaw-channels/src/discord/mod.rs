@@ -1604,6 +1604,10 @@ fn mention_only_admission_enabled(mention_only: bool, is_dm: bool, bound_thread:
     mention_only && !is_dm && !bound_thread
 }
 
+fn is_configured_bot_author(author_id: &str, own_bot_id: &str, known_bot_ids: &[String]) -> bool {
+    author_id == own_bot_id || known_bot_ids.iter().any(|known_id| known_id == author_id)
+}
+
 fn admit_discord_message(
     content: &str,
     has_attachments: bool,
@@ -3253,9 +3257,11 @@ impl Channel for DiscordChannel {
                         continue;
                     }
 
-                    // Skip messages from the bot itself
+                    // Skip messages from this bot or another configured Vonix
+                    // bot. This remains enforced even when listen_to_bots is
+                    // enabled so configured profiles cannot answer one another.
                     let author_id = d.get("author").and_then(|a| a.get("id")).and_then(|i| i.as_str()).unwrap_or("");
-                    if author_id == bot_user_id {
+                    if is_configured_bot_author(author_id, &bot_user_id, &self.known_bot_ids) {
                         continue;
                     }
 
@@ -4307,6 +4313,14 @@ mod tests {
         assert!(!mention_only_admission_enabled(true, false, true));
         assert!(mention_only_admission_enabled(true, false, false));
         assert!(!mention_only_admission_enabled(true, true, false));
+    }
+
+    #[test]
+    fn configured_bot_authors_are_always_rejected() {
+        let known = vec!["other-bot".to_string()];
+        assert!(is_configured_bot_author("own-bot", "own-bot", &known));
+        assert!(is_configured_bot_author("other-bot", "own-bot", &known));
+        assert!(!is_configured_bot_author("human", "own-bot", &known));
     }
 
     #[test]
