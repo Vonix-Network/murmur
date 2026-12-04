@@ -1,5 +1,23 @@
 # ZeroClaw v0.9.0
 
+## Vonix Agent Team candidate (WP1-WP4)
+
+- WP1: added durable conversation-to-existing-agent mode bindings with
+  restart persistence, operator authorization, mode switching, clearing, and
+  isolated multi-agent router resolution.
+- WP2: extended Discord alias configuration with per-bot presence, preserved
+  native DM/thread/mention/address isolation, and added localized `/mode`
+  responses plus offline routing and persistence coverage.
+- WP3: composed conservative Orchestrator, Builder, DeepSeek Worker, Reviewer,
+  Researcher, and Ops starter profiles from existing provider, runtime, risk,
+  workspace, memory, identity, skills, cron, MCP, and approval sources.
+- WP4: added a credential-free starter configuration/persona set, operational
+  documentation, and a disposable Git/Cargo orchestrator -> builder ->
+  reviewer evidence harness.
+- Verification and live-evidence boundaries are recorded in
+  `docs/evidence/vonix-agent-team-build-report.md`; no live service, provider,
+  Discord, GitHub, deployment, or publication action is included.
+
 ZeroClaw v0.9.0 is the first release in which people other than the operator can sign in, spanning **117 commits** from **22 contributors**. The dashboard can sign people in through your own OpenID Connect provider, accounts that aren't administrators get their own scoped chat, and the daemon keeps each account inside what its permission profile allows. The dashboard can also be served through a ZeroRelay, servers can install a build without the dashboard, and the configuration moves to schema version 4: read [Breaking Changes](#breaking-changes) before upgrading.
 
 ## In brief

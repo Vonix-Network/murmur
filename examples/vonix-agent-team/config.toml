@@ -1,0 +1,214 @@
+# Offline-only starter. Replace the placeholder model URI/model and set the
+# provider secret with `zeroclaw config set`; do not commit credentials here.
+
+[providers.models.custom.placeholder]
+model = "replace-me"
+uri = "https://example.invalid/v1"
+
+[agents.orchestrator]
+channels = ["discord.orchestrator"]
+model_provider = "custom.placeholder"
+risk_profile = "orchestrator"
+runtime_profile = "orchestrator"
+skill_bundles = []
+
+[agents.orchestrator.workspace]
+path = "./var/agents/orchestrator/workspace"
+
+[agents.orchestrator.memory]
+backend = "sqlite"
+
+[agents.orchestrator.identity]
+format = "openclaw"
+
+[agents.builder]
+channels = ["discord.builder"]
+model_provider = "custom.placeholder"
+risk_profile = "builder"
+runtime_profile = "builder"
+skill_bundles = []
+
+[agents.builder.workspace]
+path = "./var/agents/builder/workspace"
+
+[agents.builder.memory]
+backend = "sqlite"
+
+[agents.builder.identity]
+format = "openclaw"
+
+[agents.deepseek-worker]
+channels = ["discord.deepseek-worker"]
+model_provider = "custom.placeholder"
+risk_profile = "worker"
+runtime_profile = "worker"
+skill_bundles = []
+
+[agents.deepseek-worker.workspace]
+path = "./var/agents/deepseek-worker/workspace"
+
+[agents.deepseek-worker.memory]
+backend = "sqlite"
+
+[agents.deepseek-worker.identity]
+format = "openclaw"
+
+[agents.reviewer]
+channels = ["discord.reviewer"]
+model_provider = "custom.placeholder"
+risk_profile = "reviewer"
+runtime_profile = "reviewer"
+skill_bundles = []
+
+[agents.reviewer.workspace]
+path = "./var/agents/reviewer/workspace"
+
+[agents.reviewer.memory]
+backend = "sqlite"
+
+[agents.reviewer.identity]
+format = "openclaw"
+
+[agents.researcher]
+channels = ["discord.researcher"]
+model_provider = "custom.placeholder"
+risk_profile = "researcher"
+runtime_profile = "researcher"
+skill_bundles = []
+
+[agents.researcher.workspace]
+path = "./var/agents/researcher/workspace"
+
+[agents.researcher.memory]
+backend = "sqlite"
+
+[agents.researcher.identity]
+format = "openclaw"
+
+[agents.ops]
+channels = ["discord.ops"]
+model_provider = "custom.placeholder"
+risk_profile = "ops"
+runtime_profile = "ops"
+skill_bundles = []
+
+[agents.ops.workspace]
+path = "./var/agents/ops/workspace"
+
+[agents.ops.memory]
+backend = "sqlite"
+
+[agents.ops.identity]
+format = "openclaw"
+
+[risk_profiles.orchestrator]
+level = "supervised"
+workspace_only = true
+allowed_commands = ["ls", "cat", "git"]
+allowed_tools = ["file_read", "memory_recall"]
+require_approval_for_medium_risk = true
+block_high_risk_commands = true
+
+[risk_profiles.builder]
+level = "supervised"
+workspace_only = true
+allowed_commands = ["ls", "cat", "git", "cargo"]
+allowed_tools = ["file_read", "file_write", "shell"]
+require_approval_for_medium_risk = true
+block_high_risk_commands = true
+
+[risk_profiles.worker]
+level = "supervised"
+workspace_only = true
+allowed_commands = ["ls", "cat", "git"]
+allowed_tools = ["file_read", "file_write", "shell"]
+require_approval_for_medium_risk = true
+block_high_risk_commands = true
+
+[risk_profiles.reviewer]
+level = "readonly"
+workspace_only = true
+allowed_tools = ["file_read"]
+require_approval_for_medium_risk = true
+block_high_risk_commands = true
+
+[risk_profiles.researcher]
+level = "readonly"
+workspace_only = true
+allowed_tools = ["file_read", "memory_recall"]
+require_approval_for_medium_risk = true
+block_high_risk_commands = true
+
+[risk_profiles.ops]
+level = "supervised"
+workspace_only = true
+allowed_commands = ["ls", "cat", "git"]
+allowed_tools = ["file_read", "memory_recall"]
+require_approval_for_medium_risk = true
+block_high_risk_commands = true
+
+[runtime_profiles.orchestrator]
+agentic = true
+max_tool_iterations = 8
+max_delegation_depth = 2
+
+[runtime_profiles.builder]
+agentic = true
+max_tool_iterations = 12
+max_delegation_depth = 1
+
+[runtime_profiles.worker]
+agentic = true
+max_tool_iterations = 10
+max_delegation_depth = 1
+
+[runtime_profiles.reviewer]
+agentic = false
+max_tool_iterations = 0
+
+[runtime_profiles.researcher]
+agentic = false
+max_tool_iterations = 0
+
+[runtime_profiles.ops]
+agentic = true
+max_tool_iterations = 6
+max_delegation_depth = 1
+
+# Every bot is disabled until its token is placed in protected storage and the
+# operator explicitly enables the alias. Presence is configured per alias.
+[channels.discord.orchestrator]
+enabled = false
+bot_token = ""
+mention_only = true
+presence = "Vonix Orchestrator (offline starter)"
+
+[channels.discord.builder]
+enabled = false
+bot_token = ""
+mention_only = true
+presence = "Vonix Builder (offline starter)"
+
+[channels.discord.deepseek-worker]
+enabled = false
+bot_token = ""
+mention_only = true
+presence = "Vonix DeepSeek Worker (offline starter)"
+
+[channels.discord.reviewer]
+enabled = false
+bot_token = ""
+mention_only = true
+presence = "Vonix Reviewer (offline starter)"
+
+[channels.discord.researcher]
+enabled = false
+bot_token = ""
+mention_only = true
+presence = "Vonix Researcher (offline starter)"
+
+[channels.discord.ops]
+enabled = false
+bot_token = ""
+mention_only = true
+presence = "Vonix Ops (offline starter)"

@@ -4410,6 +4410,7 @@ mod tests {
             "clamps".to_string(),
             zeroclaw_config::schema::DiscordConfig {
                 enabled: false,
+                presence: None,
                 bot_token: "token".into(),
                 guild_ids: vec![],
                 channel_ids: vec![],
@@ -4436,6 +4437,7 @@ mod tests {
             "glados".to_string(),
             zeroclaw_config::schema::DiscordConfig {
                 enabled: false,
+                presence: None,
                 bot_token: "token2".into(),
                 guild_ids: vec![],
                 channel_ids: vec![],

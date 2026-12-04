@@ -1159,6 +1159,14 @@ channel-runtime-conversation-busy = Esta conversación tiene demasiados mensajes
 channel-runtime-model-empty = El ID del modelo no puede estar vacío. Usa `/model <model-id>`.
 channel-runtime-model-switched = Modelo cambiado a `{ $model }` (model_provider: `{ $provider }`). Contexto conservado.
 channel-runtime-agent-scope-rejected = El remitente `{ $sender }` no está autorizado para `/model --agent` en el agente `{ $agent }`. Usa `/model --user { $model }` para una anulación solo de la sesión, o pide a un administrador que marque un grupo de pares con `admin_for_agent_scope = true` contigo como miembro.
+channel-runtime-mode-status = Modo de equipo actual: `{ $mode }`.
+channel-runtime-mode-empty = El nombre del modo no puede estar vacío. Usa `/mode <perfil>`.
+channel-runtime-mode-rejected = El remitente `{ $sender }` no puede cambiar el modo del equipo.
+channel-runtime-mode-cleared = Se eliminó la vinculación del modo `{ $old }`. El perfil predeterminado está activo.
+channel-runtime-mode-not-bound = Esta conversación no tiene una vinculación de modo explícita.
+channel-runtime-mode-unknown = El modo `{ $mode }` no es un perfil de agente habilitado.
+channel-runtime-mode-switched = El modo cambió de `{ $old }` a `{ $new }`. El próximo mensaje usará el perfil nuevo.
+channel-runtime-mode-persist-failed = No se pudo guardar el modo; el perfil actual continúa activo.
 channel-runtime-request-timeout = ⚠️ La solicitud agotó el tiempo de espera mientras se esperaba al modelo. Inténtalo de nuevo.
 channel-runtime-no-reply-refused = 🚫 No puedo ayudarte con esa solicitud.
 channel-runtime-no-reply-failed = ⚠️ No pude completar esa solicitud.

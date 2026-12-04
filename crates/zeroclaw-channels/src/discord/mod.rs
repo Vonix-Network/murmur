@@ -85,6 +85,11 @@ pub struct DiscordChannel {
     peer_resolver: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
     listen_to_bots: bool,
     mention_only: bool,
+    /// Optional per-bot activity text sent in the Gateway IDENTIFY payload.
+    presence: Option<String>,
+    /// User IDs derived from the configured Discord bot aliases. Mentioning a
+    /// different configured bot must not wake this channel instance.
+    known_bot_ids: Arc<Vec<String>>,
     intents_mask_override: Option<u64>,
     /// Which inbound reactions to record (config `reaction_notifications`).
     /// Anything other than `Off` adds the two reaction intents to the
@@ -175,6 +180,8 @@ impl DiscordChannel {
             peer_resolver,
             listen_to_bots,
             mention_only,
+            presence: None,
+            known_bot_ids: Arc::new(Vec::new()),
             intents_mask_override: None,
             reaction_scope: zeroclaw_config::schema::DiscordReactionScope::Off,
             typing_handles: Mutex::new(HashMap::new()),
@@ -236,6 +243,19 @@ impl DiscordChannel {
     /// escape hatch (config `intents_mask`).
     pub fn with_intents_mask(mut self, mask: Option<u64>) -> Self {
         self.intents_mask_override = mask;
+        self
+    }
+
+    /// Set the per-bot Discord activity shown to users. This is a connection
+    /// setting and is intentionally held only by this channel instance.
+    pub fn with_presence(mut self, presence: Option<String>) -> Self {
+        self.presence = presence.filter(|value| !value.trim().is_empty());
+        self
+    }
+
+    /// Provide the other configured bot IDs for addressed-bot isolation.
+    pub fn with_known_bot_ids(mut self, bot_ids: Vec<String>) -> Self {
+        self.known_bot_ids = Arc::new(bot_ids);
         self
     }
 
@@ -830,7 +850,7 @@ impl DiscordChannel {
         )
     }
 
-    fn bot_user_id_from_token(token: &str) -> Option<String> {
+    pub(crate) fn bot_user_id_from_token(token: &str) -> Option<String> {
         // Discord bot tokens are base64(bot_user_id).timestamp.hmac
         let part = token.split('.').next()?;
         base64_decode(part)
@@ -1551,6 +1571,16 @@ fn contains_bot_mention(content: &str, bot_user_id: &str) -> bool {
     content.contains(&tags[0]) || content.contains(&tags[1])
 }
 
+fn message_addresses_other_bot(
+    content: &str,
+    own_bot_user_id: &str,
+    known_bot_ids: &[String],
+) -> bool {
+    known_bot_ids
+        .iter()
+        .any(|bot_id| bot_id != own_bot_user_id && contains_bot_mention(content, bot_id))
+}
+
 fn is_conversational_message_type(message_type: u64) -> bool {
     matches!(message_type, 0 | 19)
 }
@@ -2111,6 +2141,15 @@ impl Channel for DiscordChannel {
                 "d": {
                     "token": self.bot_token,
                     "intents": intents,
+                    "presence": self.presence.as_ref().map(|name| json!({
+                        "since": 0,
+                        "activities": [{
+                            "name": name,
+                            "type": 0
+                        }],
+                        "status": "online",
+                        "afk": false
+                    })),
                     "properties": {
                         "os": "linux",
                         "browser": "zeroclaw",
@@ -3310,6 +3349,9 @@ impl Channel for DiscordChannel {
                     }
 
                     let content = d.get("content").and_then(|c| c.as_str()).unwrap_or("");
+                    if message_addresses_other_bot(content, &bot_user_id, &self.known_bot_ids) {
+                        continue;
+                    }
                     // DMs carry no guild_id in the Discord gateway payload. They are
                     // inherently private and implicitly addressed to the bot, so bypass
                     // the mention gate — requiring a @mention in a DM is never correct.
@@ -6515,6 +6557,22 @@ mod tests {
         assert!(contains_bot_mention("hi <@12345>", "12345"));
         assert!(contains_bot_mention("hi <@!12345>", "12345"));
         assert!(!contains_bot_mention("hi <@99999>", "12345"));
+    }
+
+    #[test]
+    fn messages_addressed_to_another_configured_bot_are_isolated() {
+        let known = vec!["own".to_string(), "other".to_string()];
+        assert!(message_addresses_other_bot(
+            "please <@other> handle this",
+            "own",
+            &known
+        ));
+        assert!(!message_addresses_other_bot(
+            "please <@own> handle this",
+            "own",
+            &known
+        ));
+        assert!(!message_addresses_other_bot("no mention", "own", &known));
     }
 
     #[test]

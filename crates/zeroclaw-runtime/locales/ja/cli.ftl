@@ -1157,6 +1157,14 @@ channel-runtime-conversation-busy = この会話には保留中のメッセー�
 channel-runtime-model-empty = モデル ID は空にできません。`/model <model-id>` を使用してください。
 channel-runtime-model-switched = モデルを `{ $model }`（model_provider: `{ $provider }`）に切り替えました。コンテキストは保持されています。
 channel-runtime-agent-scope-rejected = 送信者 `{ $sender }` はエージェント `{ $agent }` で `/model --agent` を実行する権限がありません。セッション限定の上書きには `/model --user { $model }` を使用するか、管理者にあなたをメンバーとして `admin_for_agent_scope = true` のピアグループへ登録するよう依頼してください。
+channel-runtime-mode-status = 現在のチームモード: `{ $mode }`。
+channel-runtime-mode-empty = モード名は空にできません。`/mode <profile>` を使用してください。
+channel-runtime-mode-rejected = 送信者 `{ $sender }` にはチームモード変更権限がありません。
+channel-runtime-mode-cleared = チームモード `{ $old }` のバインドを解除しました。デフォルトプロファイルが有効です。
+channel-runtime-mode-not-bound = この会話には明示的なチームモードのバインドがありません。
+channel-runtime-mode-unknown = チームモード `{ $mode }` は有効なエージェントプロファイルではありません。
+channel-runtime-mode-switched = チームモードを `{ $old }` から `{ $new }` に変更しました。次のメッセージから新しいプロファイルを使用します。
+channel-runtime-mode-persist-failed = チームモードを保存できませんでした。現在のプロファイルを継続します。
 channel-runtime-request-timeout = ⚠️ モデルの応答待ちがタイムアウトしました。もう一度お試しください。
 channel-runtime-no-reply-refused = 🚫 そのリクエストにはお応えできません。
 channel-runtime-no-reply-failed = ⚠️ そのリクエストを完了できませんでした。

@@ -100,7 +100,8 @@ use parking_lot::RwLock;
 use portable_atomic::{AtomicU64, Ordering};
 use pulldown_cmark::{Event, Options as MarkdownOptions, Parser as MarkdownParser, Tag};
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -306,6 +307,139 @@ type ThinkingOverrideMap = Arc<Mutex<HashMap<String, ThinkingLevel>>>;
 /// Keyed by a `scope_override_key` (prefixed `user::`/`agent::`), so both
 /// scopes share one in-memory map. Never persisted — lost on restart by design.
 type ScopedRouteMap = Arc<Mutex<HashMap<String, ChannelRouteSelection>>>;
+
+/// Durable bindings for operator-selected team profiles.
+///
+/// The binding stores only the selected existing agent alias. Provider/model,
+/// risk, workspace, memory, skills, cron, and MCP policy remain owned by the
+/// canonical `[agents.<alias>]` entry and are resolved from that context on
+/// every message. This file is runtime session state, not a second profile
+/// registry. It is deliberately separate from transcript storage because a
+/// mode can be selected before the next turn and must survive a restart.
+#[derive(Debug, Default, Deserialize, Serialize)]
+struct PersistedModeBindings {
+    #[serde(default)]
+    bindings: BTreeMap<String, String>,
+}
+
+#[derive(Debug)]
+struct ModeBindingStore {
+    path: PathBuf,
+    bindings: Mutex<BTreeMap<String, String>>,
+}
+
+impl ModeBindingStore {
+    fn open(data_dir: &Path) -> Arc<Self> {
+        let path = data_dir.join("vonix").join("mode-bindings.json");
+        let bindings = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<PersistedModeBindings>(&raw).ok())
+            .map(|state| state.bindings)
+            .unwrap_or_default();
+        Arc::new(Self {
+            path,
+            bindings: Mutex::new(bindings),
+        })
+    }
+
+    /// Refresh the small session-state view so a router handle observes a
+    /// command persisted by the delivery path before the next message. The
+    /// JSON file is written atomically; malformed state is ignored and the
+    /// last in-memory view remains fail-closed (no explicit binding).
+    fn refresh_from_disk(&self) {
+        let Some(bindings) = std::fs::read_to_string(&self.path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<PersistedModeBindings>(&raw).ok())
+            .map(|state| state.bindings)
+        else {
+            return;
+        };
+        *self.bindings.lock().unwrap_or_else(|e| e.into_inner()) = bindings;
+    }
+
+    fn key(msg: &zeroclaw_api::channel::ChannelMessage) -> Option<String> {
+        let alias = msg.channel_alias.as_deref().unwrap_or(msg.channel.as_str());
+        if alias.trim().is_empty() || msg.reply_target.trim().is_empty() {
+            return None;
+        }
+        // Thread bindings are exact to a bot alias, room, and thread. DMs have
+        // no Discord thread id, so they are scoped to the bot, DM, and user.
+        let thread = msg.thread_ts.as_deref().unwrap_or("dm");
+        let sender = if msg.thread_ts.is_some() {
+            "room"
+        } else {
+            msg.sender.as_str()
+        };
+        Some(format!(
+            "{}\u{1f}|{}\u{1f}|{}\u{1f}|{}\u{1f}{}",
+            msg.channel, alias, msg.reply_target, thread, sender
+        ))
+    }
+
+    fn lookup(&self, msg: &zeroclaw_api::channel::ChannelMessage) -> Option<String> {
+        self.refresh_from_disk();
+        let key = Self::key(msg)?;
+        self.bindings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+            .cloned()
+    }
+
+    fn set(
+        &self,
+        msg: &zeroclaw_api::channel::ChannelMessage,
+        agent_alias: &str,
+    ) -> anyhow::Result<Option<String>> {
+        self.refresh_from_disk();
+        let key =
+            Self::key(msg).ok_or_else(|| anyhow::Error::msg("message has no bindable scope"))?;
+        let mut bindings = self.bindings.lock().unwrap_or_else(|e| e.into_inner());
+        let old = bindings.insert(key, agent_alias.to_string());
+        let state = PersistedModeBindings {
+            bindings: bindings.clone(),
+        };
+        drop(bindings);
+        let parent = self
+            .path
+            .parent()
+            .ok_or_else(|| anyhow::Error::msg("mode binding path has no parent"))?;
+        std::fs::create_dir_all(parent)?;
+        let temp = self.path.with_extension("json.tmp");
+        std::fs::write(&temp, serde_json::to_vec_pretty(&state)?)?;
+        std::fs::rename(&temp, &self.path)?;
+        Ok(old)
+    }
+
+    fn clear(&self, msg: &zeroclaw_api::channel::ChannelMessage) -> anyhow::Result<Option<String>> {
+        self.refresh_from_disk();
+        let key =
+            Self::key(msg).ok_or_else(|| anyhow::Error::msg("message has no bindable scope"))?;
+        let mut bindings = self.bindings.lock().unwrap_or_else(|e| e.into_inner());
+        let old = bindings.remove(&key);
+        let state = PersistedModeBindings {
+            bindings: bindings.clone(),
+        };
+        drop(bindings);
+        let parent = self
+            .path
+            .parent()
+            .ok_or_else(|| anyhow::Error::msg("mode binding path has no parent"))?;
+        std::fs::create_dir_all(parent)?;
+        let temp = self.path.with_extension("json.tmp");
+        std::fs::write(&temp, serde_json::to_vec_pretty(&state)?)?;
+        std::fs::rename(&temp, &self.path)?;
+        Ok(old)
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.bindings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
+    }
+}
 
 fn effective_channel_message_timeout_secs(configured: u64) -> u64 {
     configured.max(MIN_CHANNEL_MESSAGE_TIMEOUT_SECS)
@@ -516,6 +650,10 @@ enum ChannelRuntimeCommand {
     NewSession,
     SetThinking(Option<ThinkingLevel>),
     InvalidThinking(String),
+    /// Show the profile currently bound to this user/DM or thread.
+    ShowMode,
+    /// Bind the next message in this scope to an existing named agent.
+    SetMode(String),
 }
 
 // ModelCacheState / ModelCacheEntry are defined in zeroclaw-config::schema
@@ -2857,6 +2995,14 @@ fn parse_runtime_command(channel_name: &str, content: &str) -> Option<ChannelRun
         }
         "/config" if supports_runtime_model_switch(channel_name) => {
             Some(ChannelRuntimeCommand::ShowConfig)
+        }
+        "/mode" if supports_runtime_model_switch(channel_name) => {
+            let mode = parts.collect::<Vec<_>>().join(" ").trim().to_string();
+            if mode.is_empty() {
+                Some(ChannelRuntimeCommand::ShowMode)
+            } else {
+                Some(ChannelRuntimeCommand::SetMode(mode))
+            }
         }
         _ => None,
     }
@@ -5633,6 +5779,134 @@ async fn handle_runtime_command_for_delivery(
             "channel-runtime-thinking-invalid",
             &[("raw", raw.as_str())],
         ),
+        ChannelRuntimeCommand::ShowMode => {
+            let store = ModeBindingStore::open(&defaults_snapshot.config.data_dir);
+            let mode = store
+                .lookup(msg)
+                .unwrap_or_else(|| ctx.agent_alias.as_str().to_string());
+            channel_runtime_cli_string_with_args(
+                "channel-runtime-mode-status",
+                &[("mode", mode.as_str())],
+            )
+        }
+        ChannelRuntimeCommand::SetMode(raw_mode) => {
+            let mode = raw_mode.trim().trim_matches('`').to_string();
+            if mode.is_empty() {
+                channel_runtime_cli_string("channel-runtime-mode-empty")
+            } else if !is_agent_scope_authorized(ctx, msg) {
+                ::zeroclaw_log::record!(
+                    WARN,
+                    ::zeroclaw_log::Event::new(module_path!(), ::zeroclaw_log::Action::Reject)
+                        .with_outcome(::zeroclaw_log::EventOutcome::Failure)
+                        .with_attrs(::serde_json::json!({
+                            "sender": msg.sender.as_str(),
+                            "agent": ctx.agent_alias.as_str(),
+                            "mode": mode.as_str(),
+                            "command": "/mode",
+                        })),
+                    "operator mode switch rejected"
+                );
+                channel_runtime_cli_string_with_args(
+                    "channel-runtime-mode-rejected",
+                    &[("sender", msg.sender.as_str())],
+                )
+            } else if mode.eq_ignore_ascii_case("clear") || mode.eq_ignore_ascii_case("default") {
+                let store = ModeBindingStore::open(&defaults_snapshot.config.data_dir);
+                match store.clear(msg) {
+                    Ok(Some(old)) => {
+                        ::zeroclaw_log::record!(
+                            INFO,
+                            ::zeroclaw_log::Event::new(
+                                module_path!(),
+                                ::zeroclaw_log::Action::Write,
+                            )
+                            .with_outcome(::zeroclaw_log::EventOutcome::Success)
+                            .with_attrs(::serde_json::json!({
+                                "sender": msg.sender.as_str(),
+                                "channel": msg.channel.as_str(),
+                                "channel_alias": msg.channel_alias,
+                                "thread": msg.thread_ts,
+                                "old_mode": old.as_str(),
+                                "new_mode": ctx.agent_alias.as_str(),
+                            })),
+                            "operator mode binding cleared",
+                        );
+                        channel_runtime_cli_string_with_args(
+                            "channel-runtime-mode-cleared",
+                            &[("old", old.as_str())],
+                        )
+                    }
+                    Ok(None) => channel_runtime_cli_string("channel-runtime-mode-not-bound"),
+                    Err(error) => {
+                        ::zeroclaw_log::record!(
+                            WARN,
+                            ::zeroclaw_log::Event::new(
+                                module_path!(),
+                                ::zeroclaw_log::Action::Fail,
+                            )
+                            .with_outcome(::zeroclaw_log::EventOutcome::Failure)
+                            .with_attrs(::serde_json::json!({ "error": error.to_string() })),
+                            "operator mode binding clear failed",
+                        );
+                        channel_runtime_cli_string("channel-runtime-mode-persist-failed")
+                    }
+                }
+            } else {
+                let target = defaults_snapshot.config.agents.get(&mode);
+                if target.is_none_or(|agent| !agent.enabled || !agent.is_dispatchable()) {
+                    channel_runtime_cli_string_with_args(
+                        "channel-runtime-mode-unknown",
+                        &[("mode", mode.as_str())],
+                    )
+                } else {
+                    let store = ModeBindingStore::open(&defaults_snapshot.config.data_dir);
+                    let old = store
+                        .lookup(msg)
+                        .unwrap_or_else(|| ctx.agent_alias.as_str().to_string());
+                    match store.set(msg, &mode) {
+                        Ok(_) => {
+                            ::zeroclaw_log::record!(
+                                INFO,
+                                ::zeroclaw_log::Event::new(
+                                    module_path!(),
+                                    ::zeroclaw_log::Action::Write,
+                                )
+                                .with_outcome(::zeroclaw_log::EventOutcome::Success)
+                                .with_attrs(::serde_json::json!({
+                                    "sender": msg.sender.as_str(),
+                                    "channel": msg.channel.as_str(),
+                                    "channel_alias": msg.channel_alias,
+                                    "thread": msg.thread_ts,
+                                    "old_mode": old.as_str(),
+                                    "new_mode": mode.as_str(),
+                                })),
+                                "operator mode switch applied",
+                            );
+                            channel_runtime_cli_string_with_args(
+                                "channel-runtime-mode-switched",
+                                &[("old", old.as_str()), ("new", mode.as_str())],
+                            )
+                        }
+                        Err(error) => {
+                            ::zeroclaw_log::record!(
+                                WARN,
+                                ::zeroclaw_log::Event::new(
+                                    module_path!(),
+                                    ::zeroclaw_log::Action::Fail,
+                                )
+                                .with_outcome(::zeroclaw_log::EventOutcome::Failure)
+                                .with_attrs(::serde_json::json!({
+                                    "mode": mode.as_str(),
+                                    "error": error.to_string(),
+                                })),
+                                "operator mode switch persistence failed",
+                            );
+                            channel_runtime_cli_string("channel-runtime-mode-persist-failed")
+                        }
+                    }
+                }
+            }
+        }
     };
 
     if let Err(err) = channel.send(&SendMessage::reply_to(msg, response)).await {
@@ -11737,6 +12011,7 @@ async fn run_conversation_turn(
 struct AgentRouter {
     by_agent: Arc<HashMap<String, Arc<ChannelRuntimeContext>>>,
     owner_by_channel_key: Arc<HashMap<String, String>>,
+    mode_bindings: Option<Arc<ModeBindingStore>>,
     single_ctx: Option<Arc<ChannelRuntimeContext>>,
     sop_engine: Option<Arc<std::sync::Mutex<zeroclaw_runtime::sop::SopEngine>>>,
     sop_audit: Option<Arc<zeroclaw_runtime::sop::SopAuditLogger>>,
@@ -11752,6 +12027,7 @@ impl AgentRouter {
         Self {
             by_agent: Arc::new(HashMap::new()),
             owner_by_channel_key: Arc::new(HashMap::new()),
+            mode_bindings: None,
             single_ctx: Some(ctx),
             sop_engine: None,
             sop_audit: None,
@@ -11772,6 +12048,7 @@ impl AgentRouter {
         Self {
             by_agent: Arc::new(by_agent),
             owner_by_channel_key: Arc::new(owner_by_channel_key),
+            mode_bindings: None,
             single_ctx: None,
             sop_engine,
             sop_audit,
@@ -11805,11 +12082,22 @@ impl AgentRouter {
         self
     }
 
+    fn with_mode_bindings(mut self, data_dir: &Path) -> Self {
+        self.mode_bindings = Some(ModeBindingStore::open(data_dir));
+        self
+    }
+
     fn resolve(
         &self,
         msg: &zeroclaw_api::channel::ChannelMessage,
     ) -> Option<Arc<ChannelRuntimeContext>> {
         if let Some(ctx) = &self.single_ctx {
+            return Some(Arc::clone(ctx));
+        }
+        if let Some(bindings) = &self.mode_bindings
+            && let Some(agent) = bindings.lookup(msg)
+            && let Some(ctx) = self.by_agent.get(&agent)
+        {
             return Some(Arc::clone(ctx));
         }
         if let Some(alias) = msg.channel_alias.as_deref().filter(|s| !s.is_empty()) {
@@ -13271,6 +13559,8 @@ fn build_channel_by_id(
                     dc.listen_to_bots,
                     dc.mention_only,
                 )
+                .with_presence(dc.presence.clone())
+                .with_known_bot_ids(configured_discord_bot_ids(&config))
                 .with_channel_ids(dc.channel_ids.clone())
                 .with_workspace_dir(workspace_dir)
                 .with_streaming(
@@ -14565,6 +14855,16 @@ fn resolved_transcription_manager(
 }
 
 #[cfg(feature = "channel-discord")]
+fn configured_discord_bot_ids(config: &Config) -> Vec<String> {
+    config
+        .channels
+        .discord
+        .values()
+        .filter_map(|candidate| DiscordChannel::bot_user_id_from_token(&candidate.bot_token))
+        .collect()
+}
+
+#[cfg(feature = "channel-discord")]
 fn configure_discord_transcription(
     channel: DiscordChannel,
     config: &Config,
@@ -14583,6 +14883,7 @@ fn build_configured_discord_channel(
     alias: &str,
     dc: &zeroclaw_config::schema::DiscordConfig,
 ) -> DiscordChannel {
+    let known_bot_ids = configured_discord_bot_ids(config);
     let peer_resolver: Arc<dyn Fn() -> Vec<String> + Send + Sync> = {
         let cfg_arc = config_arc.clone();
         let alias = alias.to_string();
@@ -14597,6 +14898,8 @@ fn build_configured_discord_channel(
         dc.listen_to_bots,
         dc.mention_only,
     )
+    .with_presence(dc.presence.clone())
+    .with_known_bot_ids(known_bot_ids)
     .with_channel_ids(dc.channel_ids.clone())
     .with_workspace_dir(config.channel_workspace_dir(&channel_key))
     .with_streaming(
@@ -17819,6 +18122,7 @@ pub async fn start_channels_with_authority_and_plugin_webhooks(
         sop_audit,
         sop_driver_sink.clone(),
     )
+    .with_mode_bindings(&config.data_dir)
     .with_agent_lifecycle(authority.agent_lifecycle())
     .with_execution_capability(authority.execution_capability());
 
@@ -17981,6 +18285,8 @@ pub async fn deliver_announcement(
                 dc.listen_to_bots,
                 dc.mention_only,
             )
+            .with_presence(dc.presence.clone())
+            .with_known_bot_ids(configured_discord_bot_ids(config))
             .with_channel_ids(dc.channel_ids.clone())
             .with_workspace_dir(config.channel_workspace_dir(channel));
             zeroclaw_api::channel::Channel::send(&ch, &make_msg(&safe_output)).await?;
@@ -42641,6 +42947,53 @@ BTC is currently around $65,000 based on latest tool output."#
             parse_runtime_command("discord", "/model --useer gpt-4o"),
             Some(ShowModel)
         );
+    }
+
+    #[test]
+    fn parse_runtime_command_supports_team_mode_switching() {
+        assert_eq!(
+            parse_runtime_command("discord", "/mode"),
+            Some(ChannelRuntimeCommand::ShowMode)
+        );
+        assert_eq!(
+            parse_runtime_command("discord", "/mode builder"),
+            Some(ChannelRuntimeCommand::SetMode("builder".into()))
+        );
+        assert_eq!(
+            parse_runtime_command("discord", "/mode deepseek-worker"),
+            Some(ChannelRuntimeCommand::SetMode("deepseek-worker".into()))
+        );
+        assert_eq!(parse_runtime_command("cli", "/mode builder"), None);
+    }
+
+    #[test]
+    fn mode_bindings_persist_and_isolate_threads_and_dm_users() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = ModeBindingStore::open(temp.path());
+        let thread = scope_test_msg("alice", "channel-1", Some("thread-1"));
+        let other_thread = scope_test_msg("alice", "channel-1", Some("thread-2"));
+        let other_user = scope_test_msg("bob", "channel-1", None);
+
+        assert_eq!(store.set(&thread, "builder").unwrap(), None);
+        assert_eq!(store.lookup(&thread).as_deref(), Some("builder"));
+        assert_eq!(store.lookup(&other_thread), None);
+        assert_eq!(store.lookup(&other_user), None);
+        assert_eq!(store.len(), 1);
+
+        let reopened = ModeBindingStore::open(temp.path());
+        assert_eq!(reopened.lookup(&thread).as_deref(), Some("builder"));
+        let delivery_store = ModeBindingStore::open(temp.path());
+        assert_eq!(
+            delivery_store.set(&thread, "reviewer").unwrap(),
+            Some("builder".into())
+        );
+        assert_eq!(reopened.lookup(&thread).as_deref(), Some("reviewer"));
+        assert_eq!(
+            reopened.clear(&thread).unwrap().as_deref(),
+            Some("reviewer")
+        );
+        assert_eq!(reopened.lookup(&thread), None);
+        assert_eq!(reopened.clear(&thread).unwrap(), None);
     }
 
     #[test]

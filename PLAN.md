@@ -1,14 +1,14 @@
 # Vonix Agent Team build plan
 
 **Ticket:** `WP0-2026-12-04-v0.5`
-**Status:** candidate plan finalized
+**Status:** WP1-WP4 implementation candidate complete; WP5 final Sol review pending
 **Date:** 2026-12-04
 **Candidate root:** `/home/vibegonex/DEV/vonix-agent-team`
 **Upstream:** `https://github.com/zeroclaw-labs/zeroclaw.git`
 
-This is a local private candidate plan. It is a documentation/configuration
-candidate only: no credentials, portal actions, GitHub actions, Discord
-actions, VPS work, or code changes are authorized by this package.
+This is a local private implementation candidate. No credentials, portal
+actions, GitHub actions, VPS work, live Discord actions, deployment, or
+publication are performed by this package.
 
 ## Decisions and live baseline
 
@@ -23,10 +23,10 @@ actions, VPS work, or code changes are authorized by this package.
 - Build locally first. Defer private GitHub-fork creation and Discord bot
   creation/live proof until the required portal/account authority is separately
   authorized and available.
-- ZeroClaw already provides one Discord channel alias, named agents, provider
-  configuration and routing, memory, skills, cron, MCP, approvals, and a
-  native agent loop. Vonix work extends and composes these existing surfaces;
-  it does not recreate parallel subsystems or duplicate their state.
+- ZeroClaw provides Discord aliases, named agents, provider configuration and
+  routing, memory, skills, cron, MCP, approvals, and a native agent loop.
+  Vonix work extends and composes these existing surfaces; the only new
+  persistent runtime state is a conversation-to-existing-agent alias binding.
 - The current Codex marker succeeded for a non-interactive write run:
   requested model `gpt-5.6-luna`; observed live marker route
   `gpt-5.6-luna` through provider `openai`; sandbox `workspace-write`.
@@ -128,15 +128,17 @@ unavailable, not that the requirement is satisfied.
 | WP0 | Candidate root, branch, HEAD, preserved `upstream` remote, pinned tag/commit | `git status`, `git remote -v`, `git show`, tag object | PROVEN locally |
 | WP0 | Work remains on Oro's box; no external effects | dispatch authority and this plan | DECISION |
 | WP0 | Vonix private GitHub fork exists | GitHub repository/portal proof | BLOCKED — account authority unavailable |
-| WP1 | Named roles and references validate | candidate config plus ZeroClaw schema/runtime checks | PENDING implementation |
-| WP2 | Discord alias configuration is valid | local config/schema check | PENDING implementation |
+| WP1 | Named roles, canonical references, durable mode/session binding, and failure-isolated router wiring | `examples/vonix-agent-team/config.toml`, `crates/zeroclaw-channels/src/orchestrator/mod.rs`, targeted unit tests | PASS locally; exact commands in `docs/evidence/vonix-agent-team-build-report.md` |
+| WP2 | Multiple Discord aliases, per-alias presence, DM/thread/mention/address routing, operator mode switch | `crates/zeroclaw-config/src/schema.rs`, `crates/zeroclaw-channels/src/discord/mod.rs`, offline routing/persistence tests | PASS locally; live proof BLOCKED |
 | WP2 | Bot created, intents enabled, invited, and live message round trip | Discord Developer Portal and live channel transcript/log | BLOCKED — portal/account authority unavailable |
 | WP3 | Codex route marker | owner-provided live marker result | PROVEN by dispatch record |
 | WP3 | Grok installed with default `grok-4.6` | local CLI/version plus owner/live environment observation | PROVEN/OBSERVED; config recheck not required for this package |
 | WP3 | OMP lists `deepseek-ai/deepseek-v4.1-flash-1017` | owner/live inventory observation; local recheck hit read-only DB | OBSERVED; fresh local recheck BLOCKED |
 | WP3 | Provider authentication and live completion | credentials/live provider call | BLOCKED — not authorized |
-| WP4 | Memory, skills, cron, MCP, approvals, native loop remain existing sources | ZeroClaw docs/schema/runtime paths | PROVEN as repository capability; candidate wiring pending |
-| WP5 | Full integrated team proof | local run artifacts and final review record | PENDING implementation / Sol final review |
+| WP3 | Mode presets enforce provider/model, runtime, tools, paths, approvals; starter profiles wire existing skills/cron/MCP/memory/identity | starter config, existing policy/runtime sources, local config/policy tests | PASS locally; provider completion BLOCKED |
+| WP4 | Disposable orchestrator -> builder -> reviewer harness with commit/test/read-only evidence | `tests/system/vonix_agent_team_harness.rs` | PASS locally |
+| WP4 | Setup/secret/profile/thread/mode/limitations documentation and safe starter files | `docs/book/src/contributing/vonix-agent-team.md`, `examples/vonix-agent-team/` | PASS locally |
+| WP5 | Full integrated team proof and review | local report plus Sol review record | READY FOR SOL REVIEW; live/external claims BLOCKED |
 
 ## Local source map
 
@@ -151,6 +153,7 @@ and the canonical schema in `crates/zeroclaw-config/src/schema.rs`.
 
 ## Validation and effects
 
-For this documentation-only package, run a read-only content check and inspect
-the diff/status. Do not commit. Do not create a fork, bot, branch, PR, or
-credential. **EFFECTS=NOT_PERFORMED.**
+Validation commands, exit codes, test counts, and explicit external blockers
+are recorded in `docs/evidence/vonix-agent-team-build-report.md`. Do not
+commit. Do not create a fork, bot, PR, credential, deployment, or live
+message. **EFFECTS=NOT_PERFORMED.**

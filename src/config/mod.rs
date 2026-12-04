@@ -124,6 +124,7 @@ mod tests {
 
         let discord = DiscordConfig {
             enabled: true,
+            presence: None,
             bot_token: "token".into(),
             guild_ids: vec!["123".into()],
             channel_ids: vec![],

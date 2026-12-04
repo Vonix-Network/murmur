@@ -192,6 +192,7 @@
   - [Testing](./contributing/testing.md)
   - [User-boundary proof](./contributing/user-boundary-proof.md)
   - [Agent-policy parity](./contributing/agent-policy-parity-harness.md)
+  - [Vonix Agent Team](./contributing/vonix-agent-team.md)
   - [PR review protocol](./contributing/pr-review-protocol.md)
   - [Contributor License Agreement](./contributing/cla.md)
 - [Maintainers](./maintainers/index.md)

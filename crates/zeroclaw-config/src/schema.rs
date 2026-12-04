@@ -17379,6 +17379,12 @@ pub struct DiscordConfig {
     #[tab(Behavior)]
     #[serde(default)]
     pub enabled: bool,
+    /// Optional per-bot Discord presence text. The Gateway IDENTIFY payload
+    /// advertises it as a playing activity; `None` preserves Discord's
+    /// default presence.
+    #[tab(Behavior)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presence: Option<String>,
     /// Discord bot token (from Discord Developer Portal). `#[serde(default)]`
     /// for the same reason as `TelegramConfig::bot_token`: a missing token
     /// must deserialize as an empty string instead of salvage-dropping the
@@ -37063,6 +37069,7 @@ stream_mode = "single_message"
     async fn discord_config_serde() {
         let dc = DiscordConfig {
             enabled: true,
+            presence: Some("Vonix Reviewer".into()),
             bot_token: "discord-token".into(),
             guild_ids: vec!["12345".into()],
             channel_ids: vec![],
@@ -37088,12 +37095,14 @@ stream_mode = "single_message"
         let parsed: DiscordConfig = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed.bot_token, "discord-token");
         assert_eq!(parsed.guild_ids, vec!["12345".to_string()]);
+        assert_eq!(parsed.presence.as_deref(), Some("Vonix Reviewer"));
     }
 
     #[test]
     async fn discord_config_empty_guild_ids() {
         let dc = DiscordConfig {
             enabled: true,
+            presence: None,
             bot_token: "tok".into(),
             guild_ids: Vec::new(),
             channel_ids: vec![],
