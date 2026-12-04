@@ -3454,6 +3454,11 @@ impl Channel for DiscordChannel {
                     } else {
                         self.thread_lookup(&client, &channel_id).await
                     };
+                    if matches!(thread_lookup, DiscordThreadLookup::Failed) {
+                        // Do not reinterpret an unavailable Discord lookup as a
+                        // top-level channel. Retry on the next event instead.
+                        continue;
+                    }
                     let thread_parent = thread_lookup.parent();
                     let bound_thread = self
                         .bound_thread_resolver
