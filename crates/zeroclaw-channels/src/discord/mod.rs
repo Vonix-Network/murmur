@@ -1719,9 +1719,15 @@ async fn discord_thread_lookup(
     channel_id: &str,
 ) -> DiscordThreadLookup {
     {
-        let cache = thread_channels.lock().await;
+        let mut cache = thread_channels.lock().await;
         if let Some(value) = cache.get(channel_id) {
-            return value.clone();
+            if !matches!(value, DiscordThreadLookup::Failed) {
+                return value.clone();
+            }
+            // A transport/API failure is not a stable channel classification.
+            // Remove it so a later message gets a fresh lookup instead of
+            // permanently failing closed for this channel instance.
+            cache.remove(channel_id);
         }
     }
 
