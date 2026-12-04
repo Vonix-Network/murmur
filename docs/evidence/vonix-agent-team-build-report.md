@@ -2,7 +2,7 @@
 
 Date: 2026-12-04
 Candidate: `vonix-agent-team-build` at commit
-`439661fd7fb97b2eabb1de5177605d3555c69e06` (based on
+`1fdc5788652442d51b951333d5975cd2aa74b57c` (based on
 `0aa0ae724903738d29fff76e2dfc0ea3cc885777`, with the original
 ZeroClaw foundation pinned to `6c78ba59bce6a3d5079cf0c0310488770e264ad4`)
 Scope: WP1-WP4 implementation plus successor repairs; no external effect
@@ -55,7 +55,7 @@ added a focused test. Successor Sol reviews found and drove these repairs: a con
 
 ## Latest successor verification
 
-The V19 repair addresses the final Sol finding: queued Discord messages now re-resolve the current durable binding at execution time, while retaining the admission marker only as a safe fallback when the binding was cleared. A queued follow-up therefore observes a mode switch that persisted before its execution rather than running under a stale profile context. Local V19 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `439661fd7fb97b2eabb1de5177605d3555c69e06`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
+The V20 repair addresses the final Sol finding: durable mode bindings, `/mode` persistence, and mode lookup are now explicitly Discord-only; non-Discord runtime commands cannot create or consume these bindings. Local V20 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, six targeted tests, and `git diff --check`. Exact candidate HEAD is `1fdc5788652442d51b951333d5975cd2aa74b57c`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
 
 ## Blocked evidence
 
