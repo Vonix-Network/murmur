@@ -5827,8 +5827,9 @@ async fn handle_runtime_command_for_delivery(
         ),
         ChannelRuntimeCommand::ShowMode => {
             let store = ModeBindingStore::open(&defaults_snapshot.config.data_dir);
-            let mode = store
-                .lookup(msg)
+            let mode = (msg.channel == "discord")
+                .then(|| store.lookup(msg))
+                .flatten()
                 .unwrap_or_else(|| ctx.agent_alias.as_str().to_string());
             channel_runtime_cli_string_with_args(
                 "channel-runtime-mode-status",
@@ -5837,7 +5838,12 @@ async fn handle_runtime_command_for_delivery(
         }
         ChannelRuntimeCommand::SetMode(raw_mode) => {
             let mode = raw_mode.trim().trim_matches('`').to_string();
-            if mode.is_empty() {
+            if msg.channel != "discord" {
+                channel_runtime_cli_string_with_args(
+                    "channel-runtime-mode-rejected",
+                    &[("sender", msg.sender.as_str())],
+                )
+            } else if mode.is_empty() {
                 channel_runtime_cli_string("channel-runtime-mode-empty")
             } else if (mode.eq_ignore_ascii_case("clear") || mode.eq_ignore_ascii_case("default"))
                 && !is_agent_scope_authorized(ctx, msg)
@@ -12159,7 +12165,8 @@ impl AgentRouter {
         if let Some(ctx) = &self.single_ctx {
             return Some(Arc::clone(ctx));
         }
-        if let Some(bindings) = &self.mode_bindings
+        if msg.channel == "discord"
+            && let Some(bindings) = &self.mode_bindings
             && let Some(agent) = bindings.lookup(msg)
             && let Some(ctx) = self.by_agent.get(&agent)
         {
