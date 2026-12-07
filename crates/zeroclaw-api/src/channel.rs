@@ -902,6 +902,27 @@ pub trait Channel: Send + Sync + crate::attribution::Attributable {
     /// Send a message through this channel
     async fn send(&self, message: &SendMessage) -> anyhow::Result<()>;
 
+    /// Send one message whose platform id may be retained for later edits.
+    /// This is separate from streaming drafts: a caller may need one durable,
+    /// editable representation even when normal stream mode is off.
+    async fn send_editable(&self, _message: &SendMessage) -> anyhow::Result<Option<String>> {
+        Ok(None)
+    }
+
+    /// Replace the text of a message previously returned by
+    /// [`Channel::send_editable`].
+    async fn update_editable(
+        &self,
+        _recipient: &str,
+        _message_id: &str,
+        _text: &str,
+    ) -> anyhow::Result<()> {
+        anyhow::bail!(
+            "channel '{}' does not support editable messages",
+            self.name()
+        )
+    }
+
     /// Send the completed assistant response for a turn.
     ///
     /// Most channels use the ordinary send path. Channels with delivery

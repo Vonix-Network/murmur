@@ -1036,7 +1036,7 @@ pub use zeroclaw::{
     AgentsCommands, ChannelCommands, ChannelsCommands, CronCommands, CronDeliveryArgs,
     GatewayCommands, HardwareCommands, IntegrationCommands, MigrateCommands, PeripheralCommands,
     ProvidersCommands, ServiceCommands, ServiceLogStream, SkillBundleCommands, SkillCommands,
-    SopCommands, SopGraphFormat,
+    SopCommands, SopGraphFormat, TaskCommands,
 };
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, ValueEnum)]
@@ -1265,6 +1265,16 @@ Examples:
         /// Attach a peripheral (board:path, e.g. nucleo-f401re:/dev/ttyACM0)
         #[arg(long)]
         peripheral: Vec<String>,
+    },
+
+    /// Manage the durable Vonix Kanban board.
+    Task {
+        /// Active named-agent profile whose risk-profile capabilities authorize the operation.
+        #[arg(long, required = true)]
+        profile: String,
+
+        #[command(subcommand)]
+        task_command: TaskCommands,
     },
 
     /// Start/manage the gateway server (webhooks, websockets)
@@ -10319,6 +10329,11 @@ async fn async_main_inner(command: clap::Command) -> Result<()> {
             .map(|_| ())
         }
 
+        Commands::Task {
+            profile,
+            task_command,
+        } => handle_task_command(&config, &profile, task_command),
+
         Commands::Acp {
             agent,
             max_sessions,
@@ -14563,6 +14578,120 @@ async fn shutdown_gateway(host: &str, port: u16, path_prefix: Option<&str>) -> R
             )))
         }
     }
+}
+
+/// Apply one CLI Kanban verb against the canonical board file, authorized by
+/// the selected agent's existing risk-profile capabilities.
+#[cfg(feature = "agent-runtime")]
+fn handle_task_command(config: &Config, profile: &str, command: TaskCommands) -> Result<()> {
+    let permissions = zeroclaw_channels::kanban::permissions_for_agent(config, profile)?;
+    let store = zeroclaw_channels::kanban::BoardStore::new(&config.data_dir);
+    match command {
+        TaskCommands::Add { id, title, brief } => {
+            let task = store.add(
+                profile,
+                &permissions,
+                zeroclaw_channels::kanban::NewTask { id, title, brief },
+            )?;
+            println!(
+                "{}",
+                ta(
+                    "cli-kanban-task-added",
+                    &[("id", &task.id), ("state", task.state.label())],
+                    format!("Task {} added in {}.", task.id, task.state.label()),
+                )
+            );
+        }
+        TaskCommands::List {
+            state,
+            assignee,
+            mine,
+            json,
+        } => {
+            let state = state
+                .as_deref()
+                .map(|value| {
+                    zeroclaw_channels::kanban::TaskState::parse(value)
+                        .with_context(|| format!("unknown task state `{value}`"))
+                })
+                .transpose()?;
+            let tasks = store.list(
+                profile,
+                &permissions,
+                &zeroclaw_channels::kanban::TaskFilter {
+                    state,
+                    assignee,
+                    mine,
+                },
+            )?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&tasks)?);
+            } else {
+                println!("{}", t("cli-kanban-header", "Vonix Kanban"));
+                if tasks.is_empty() {
+                    println!("{}", t("cli-kanban-list-empty", "No visible Kanban tasks."));
+                } else {
+                    for task in tasks {
+                        let assignee = task.assignee.as_deref().unwrap_or("unassigned");
+                        println!(
+                            "{}",
+                            ta(
+                                "cli-kanban-list-item",
+                                &[
+                                    ("id", &task.id),
+                                    ("state", task.state.label()),
+                                    ("assignee", assignee),
+                                    ("title", &task.title),
+                                ],
+                                format!(
+                                    "{} | {} | {} | {}",
+                                    task.id,
+                                    task.state.label(),
+                                    assignee,
+                                    task.title
+                                ),
+                            )
+                        );
+                    }
+                }
+            }
+        }
+        TaskCommands::State {
+            id,
+            action,
+            evidence,
+            reason,
+        } => {
+            let action = zeroclaw_channels::kanban::TaskAction::parse(&action).with_context(
+                || "task action must be ready, claim, complete, checkoff, block, or unblock",
+            )?;
+            let mutation = store.transition(
+                profile,
+                &permissions,
+                &id,
+                action,
+                evidence.as_deref(),
+                reason.as_deref(),
+            )?;
+            println!(
+                "{}",
+                ta(
+                    "cli-kanban-state-changed",
+                    &[
+                        ("id", &mutation.task.id),
+                        ("state", mutation.task.state.label()),
+                        ("profile", profile),
+                    ],
+                    format!(
+                        "[{profile}] {} is now {}.",
+                        mutation.task.id,
+                        mutation.task.state.label()
+                    ),
+                )
+            );
+        }
+    }
+    Ok(())
 }
 
 /// Dispatch the gateway-backed SOP verbs. Requires the `agent-runtime` build (the

@@ -2106,6 +2106,54 @@ impl Channel for DiscordChannel {
         Ok(())
     }
 
+    async fn send_editable(&self, message: &SendMessage) -> anyhow::Result<Option<String>> {
+        if parse_discord_interaction_target(&message.recipient).is_some() {
+            return Ok(None);
+        }
+        let Some(recipient) = effective_discord_recipient(&message.recipient, &self.channel_ids)
+        else {
+            anyhow::bail!("discord editable message has no recipient");
+        };
+        let content = crate::util::strip_tool_call_tags(&message.content);
+        let client = self.http_client();
+        let message_id =
+            send_discord_message_json(&client, &self.bot_token, recipient, &content).await?;
+        Ok(Some(message_id))
+    }
+
+    async fn update_editable(
+        &self,
+        recipient: &str,
+        message_id: &str,
+        text: &str,
+    ) -> anyhow::Result<()> {
+        if parse_discord_interaction_target(recipient).is_some() {
+            return Ok(());
+        }
+        let display_text = if text.len() > DISCORD_MAX_MESSAGE_LENGTH {
+            let mut end = 0;
+            for (idx, ch) in text.char_indices() {
+                let next = idx + ch.len_utf8();
+                if next > DISCORD_MAX_MESSAGE_LENGTH {
+                    break;
+                }
+                end = next;
+            }
+            &text[..end]
+        } else {
+            text
+        };
+        let client = self.http_client();
+        edit_discord_message(
+            &client,
+            &self.bot_token,
+            recipient,
+            message_id,
+            display_text,
+        )
+        .await
+    }
+
     #[allow(clippy::too_many_lines)]
     async fn listen(&self, tx: tokio::sync::mpsc::Sender<ChannelMessage>) -> anyhow::Result<()> {
         let bot_user_id = Self::bot_user_id_from_token(&self.bot_token).unwrap_or_default();

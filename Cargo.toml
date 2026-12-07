@@ -540,6 +540,7 @@ panic = "abort"
 # registry. dev-dependency only: resolver v2 keeps `test-util` out of the shipped
 # binary build, so the assemble()-only seal holds in production.
 zeroclaw-runtime = { workspace = true, features = ["test-util"] }
+zeroclaw-channels = { workspace = true, default-features = false }
 tempfile = "3.26"
 # The channel WebSocket lifecycle e2e serves a loopback WebSocket peer. The
 # normal dependency is optional, so the test names its own.

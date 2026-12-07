@@ -1,5 +1,18 @@
 # ZeroClaw v0.9.0
 
+## Vonix Agent Team WPK candidate (2026-12-07)
+
+- Added a durable, risk-profile-authorized Kanban board at
+  `<data-dir>/vonix/kanban.json` with six states, evidence/history records,
+  enforced worker/reviewer transitions, CLI routes, and reserved Discord
+  `/task` routes.
+- Added the single editable Discord board-message integration through the
+  existing channel adapter, with offline persistence proof and explicit live
+  Discord blockers.
+- Extended the WP4 disposable fixture trial with a real board progression,
+  commit/tree/test evidence, refusal of completion without evidence, and
+  different-profile checkoff.
+
 ## Vonix Agent Team candidate (WP1-WP4)
 
 - WP1: added durable conversation-to-existing-agent mode bindings with

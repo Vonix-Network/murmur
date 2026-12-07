@@ -344,6 +344,50 @@ Examples:
     },
 }
 
+/// Manage the durable Vonix Kanban board.
+#[derive(Subcommand, Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum TaskCommands {
+    /// Add a task in Backlog.
+    Add {
+        /// Stable task id.
+        id: String,
+        /// Short task title.
+        #[arg(long)]
+        title: String,
+        /// Bounded task brief.
+        #[arg(long)]
+        brief: String,
+    },
+    /// List tasks visible to the selected profile.
+    List {
+        /// Filter by Backlog, Ready, InProgress, InReview, Done, or Blocked.
+        #[arg(long)]
+        state: Option<String>,
+        /// Filter by assigned profile.
+        #[arg(long)]
+        assignee: Option<String>,
+        /// Show only tasks assigned to the selected profile.
+        #[arg(long)]
+        mine: bool,
+        /// Emit the durable task records as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Apply one enforced board transition.
+    State {
+        /// Stable task id.
+        id: String,
+        /// One of ready, claim, complete, checkoff, block, or unblock.
+        action: String,
+        /// Required for complete.
+        #[arg(long)]
+        evidence: Option<String>,
+        /// Required for block and unblock.
+        #[arg(long)]
+        reason: Option<String>,
+    },
+}
+
 /// Alias CRUD for agents (`[agents.<alias>]`). Distinct from the `agent`
 /// run command. Rename/delete cascade config references; for agents they also
 /// re-point owned state (memory / cron / acp / session) and move the workspace.

@@ -7,6 +7,11 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use zeroclaw_channels::kanban::{
+    BoardPermissions, BoardStore, CAP_ADD, CAP_CHECKOFF, CAP_CLAIM, CAP_COMPLETE, CAP_LIST,
+    CAP_READY, NewTask, TaskAction, TaskState,
+};
+
 fn run_git(root: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .args(args)
@@ -44,6 +49,62 @@ fn vonix_team_fixture_produces_commit_test_and_read_only_review_evidence() {
     run_git(root, &["init", "--quiet"]);
     run_git(root, &["config", "user.name", "Vonix Harness"]);
     run_git(root, &["config", "user.email", "harness@example.invalid"]);
+
+    // Runtime board phase: this uses the real persistent board implementation
+    // against the disposable fixture's canonical data directory. The profiles
+    // below model the least-privilege WP4 route, rather than bypassing it with
+    // prompt text or test-only mutation helpers.
+    let board = BoardStore::new(root.join("runtime-data").as_path());
+    let orchestrator = BoardPermissions::from_capabilities(
+        [CAP_ADD, CAP_READY, CAP_LIST]
+            .into_iter()
+            .map(str::to_string),
+    );
+    let worker = BoardPermissions::from_capabilities(
+        [CAP_CLAIM, CAP_COMPLETE, CAP_LIST]
+            .into_iter()
+            .map(str::to_string),
+    );
+    let reviewer = BoardPermissions::from_capabilities(
+        [CAP_CHECKOFF, CAP_LIST].into_iter().map(str::to_string),
+    );
+    let task = board
+        .add(
+            "orchestrator",
+            &orchestrator,
+            NewTask {
+                id: "WPK-2026-12-07-trial".to_string(),
+                title: "Board-driven WP4 trial".to_string(),
+                brief: "Move a real fixture change through the runtime board".to_string(),
+            },
+        )
+        .expect("board task creation");
+    assert_eq!(task.state, TaskState::Backlog);
+    board
+        .transition(
+            "orchestrator",
+            &orchestrator,
+            &task.id,
+            TaskAction::Ready,
+            None,
+            None,
+        )
+        .expect("board ready transition");
+    board
+        .transition("builder", &worker, &task.id, TaskAction::Claim, None, None)
+        .expect("board claim transition");
+    let refused_without_evidence = board.transition(
+        "builder",
+        &worker,
+        &task.id,
+        TaskAction::Complete,
+        None,
+        None,
+    );
+    assert!(
+        refused_without_evidence.is_err(),
+        "completion without evidence must be refused by runtime state enforcement"
+    );
 
     // Orchestrator phase: write and commit an explicit plan.
     fs::write(
@@ -83,6 +144,37 @@ fn vonix_team_fixture_produces_commit_test_and_read_only_review_evidence() {
         &["commit", "--quiet", "-m", "feat: apply fixture change"],
     );
     let builder_commit = run_git(root, &["rev-parse", "HEAD"]);
+    let builder_tree = run_git(root, &["rev-parse", "HEAD^{tree}"]);
+    let fixture_tests = "cargo test --offline --quiet: passed";
+    let evidence = format!("commit={builder_commit} tree={builder_tree} tests={fixture_tests}");
+    board
+        .transition(
+            "builder",
+            &worker,
+            &task.id,
+            TaskAction::Complete,
+            Some(&evidence),
+            None,
+        )
+        .expect("board completion with real evidence");
+    assert_eq!(
+        board.load().expect("board after completion").tasks[&task.id].state,
+        TaskState::InReview
+    );
+    let reviewer_checkoff = board
+        .transition(
+            "reviewer",
+            &reviewer,
+            &task.id,
+            TaskAction::Checkoff,
+            None,
+            None,
+        )
+        .expect("board reviewer checkoff");
+    assert_eq!(reviewer_checkoff.task.state, TaskState::Done);
+    assert_eq!(reviewer_checkoff.task.assignee.as_deref(), Some("builder"));
+    assert_eq!(reviewer_checkoff.task.evidence[0].value, evidence);
+    assert_eq!(reviewer_checkoff.task.state_history.len(), 5);
 
     // Reviewer phase: snapshot Git state, read the plan/change, and do not
     // write to the fixture. The evidence file is produced by the harness after
@@ -95,9 +187,10 @@ fn vonix_team_fixture_produces_commit_test_and_read_only_review_evidence() {
     let after_review = run_git(root, &["status", "--porcelain"]);
     assert_eq!(before_review, after_review, "reviewer must be read-only");
 
-    let evidence = format!(
-        "{{\"orchestrator_commit\":\"{orchestrator_commit}\",\"builder_commit\":\"{builder_commit}\",\"fixture_tests\":\"passed\",\"reviewer_read_only\":true}}\n"
+    let evidence_report = format!(
+        "{{\"orchestrator_commit\":\"{orchestrator_commit}\",\"builder_commit\":\"{builder_commit}\",\"builder_tree\":\"{builder_tree}\",\"fixture_tests\":\"passed\",\"board_task\":\"{}\",\"board_state\":\"Done\",\"reviewer_read_only\":true}}\n",
+        task.id
     );
-    fs::write(root.join("vonix-evidence.json"), evidence).expect("harness evidence");
+    fs::write(root.join("vonix-evidence.json"), evidence_report).expect("harness evidence");
     assert!(root.join("vonix-evidence.json").is_file());
 }

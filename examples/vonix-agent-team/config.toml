@@ -105,7 +105,7 @@ format = "openclaw"
 level = "supervised"
 workspace_only = true
 allowed_commands = ["ls", "cat", "git"]
-allowed_tools = ["file_read", "memory_recall"]
+allowed_tools = ["file_read", "memory_recall", "kanban.task.list", "kanban.task.list_all", "kanban.task.add", "kanban.task.ready", "kanban.task.checkoff", "kanban.task.block", "kanban.task.unblock", "kanban.task.present"]
 require_approval_for_medium_risk = true
 block_high_risk_commands = true
 
@@ -113,7 +113,7 @@ block_high_risk_commands = true
 level = "supervised"
 workspace_only = true
 allowed_commands = ["ls", "cat", "git", "cargo"]
-allowed_tools = ["file_read", "file_write", "shell"]
+allowed_tools = ["file_read", "file_write", "shell", "kanban.task.list", "kanban.task.claim", "kanban.task.complete", "kanban.task.block"]
 require_approval_for_medium_risk = true
 block_high_risk_commands = true
 
@@ -121,21 +121,21 @@ block_high_risk_commands = true
 level = "supervised"
 workspace_only = true
 allowed_commands = ["ls", "cat", "git"]
-allowed_tools = ["file_read", "file_write", "shell"]
+allowed_tools = ["file_read", "file_write", "shell", "kanban.task.list", "kanban.task.claim", "kanban.task.complete", "kanban.task.block"]
 require_approval_for_medium_risk = true
 block_high_risk_commands = true
 
 [risk_profiles.reviewer]
 level = "readonly"
 workspace_only = true
-allowed_tools = ["file_read"]
+allowed_tools = ["file_read", "kanban.task.list", "kanban.task.checkoff"]
 require_approval_for_medium_risk = true
 block_high_risk_commands = true
 
 [risk_profiles.researcher]
 level = "readonly"
 workspace_only = true
-allowed_tools = ["file_read", "memory_recall"]
+allowed_tools = ["file_read", "memory_recall", "kanban.task.list"]
 require_approval_for_medium_risk = true
 block_high_risk_commands = true
 
@@ -143,7 +143,7 @@ block_high_risk_commands = true
 level = "supervised"
 workspace_only = true
 allowed_commands = ["ls", "cat", "git"]
-allowed_tools = ["file_read", "memory_recall"]
+allowed_tools = ["file_read", "memory_recall", "kanban.task.list"]
 require_approval_for_medium_risk = true
 block_high_risk_commands = true
 

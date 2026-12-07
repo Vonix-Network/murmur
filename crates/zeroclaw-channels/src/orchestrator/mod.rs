@@ -5482,6 +5482,10 @@ async fn handle_runtime_command_for_delivery(
     #[cfg(not(feature = "channel-telegram"))]
     let _ = delivery_message_id;
 
+    if handle_kanban_command_for_delivery(ctx, msg, target_channel).await {
+        return true;
+    }
+
     let Some(command) = parse_runtime_command(&msg.channel, &msg.content) else {
         return false;
     };
@@ -6015,6 +6019,265 @@ async fn handle_runtime_command_for_delivery(
     }
 
     true
+}
+
+async fn handle_kanban_command_for_delivery(
+    ctx: &ChannelRuntimeContext,
+    msg: &zeroclaw_api::channel::ChannelMessage,
+    target_channel: Option<&Arc<dyn Channel>>,
+) -> bool {
+    if msg.channel != "discord" {
+        return false;
+    }
+    let Some(parsed) = crate::kanban::parse_discord_command(&msg.content) else {
+        return false;
+    };
+    let Some(channel) = target_channel else {
+        return true;
+    };
+
+    let store = crate::kanban::BoardStore::new(&ctx.prompt_config.data_dir);
+    let permissions = match crate::kanban::permissions_for_agent(
+        ctx.prompt_config.as_ref(),
+        ctx.agent_alias.as_str(),
+    ) {
+        Ok(permissions) => permissions,
+        Err(error) => {
+            send_kanban_response(
+                channel,
+                msg,
+                channel_runtime_cli_string_with_args(
+                    "channel-kanban-error",
+                    &[("error", error.to_string().as_str())],
+                ),
+            )
+            .await;
+            return true;
+        }
+    };
+
+    let (response, refresh_presentation) = match parsed {
+        Err(error) => (
+            channel_runtime_cli_string_with_args(
+                "channel-kanban-error",
+                &[("error", error.to_string().as_str())],
+            ),
+            false,
+        ),
+        Ok(crate::kanban::DiscordTaskCommand::Add(input)) => {
+            match store.add(ctx.agent_alias.as_str(), &permissions, input) {
+                Ok(task) => (
+                    channel_runtime_cli_string_with_args(
+                        "channel-kanban-task-added",
+                        &[
+                            ("profile", ctx.agent_alias.as_str()),
+                            ("id", task.id.as_str()),
+                            ("state", task.state.label()),
+                        ],
+                    ),
+                    true,
+                ),
+                Err(error) => (
+                    channel_runtime_cli_string_with_args(
+                        "channel-kanban-error",
+                        &[("error", error.to_string().as_str())],
+                    ),
+                    false,
+                ),
+            }
+        }
+        Ok(crate::kanban::DiscordTaskCommand::List(filter)) => {
+            match store.list(ctx.agent_alias.as_str(), &permissions, &filter) {
+                Ok(tasks) => (render_kanban_list(&tasks), true),
+                Err(error) => (
+                    channel_runtime_cli_string_with_args(
+                        "channel-kanban-error",
+                        &[("error", error.to_string().as_str())],
+                    ),
+                    false,
+                ),
+            }
+        }
+        Ok(crate::kanban::DiscordTaskCommand::State {
+            task_id,
+            action,
+            evidence,
+            reason,
+        }) => match store.transition(
+            ctx.agent_alias.as_str(),
+            &permissions,
+            &task_id,
+            action,
+            evidence.as_deref(),
+            reason.as_deref(),
+        ) {
+            Ok(mutation) => (
+                channel_runtime_cli_string_with_args(
+                    "channel-kanban-state-changed",
+                    &[
+                        ("profile", ctx.agent_alias.as_str()),
+                        ("id", mutation.task.id.as_str()),
+                        ("state", mutation.task.state.label()),
+                    ],
+                ),
+                true,
+            ),
+            Err(error) => (
+                channel_runtime_cli_string_with_args(
+                    "channel-kanban-error",
+                    &[("error", error.to_string().as_str())],
+                ),
+                false,
+            ),
+        },
+    };
+
+    if refresh_presentation {
+        refresh_kanban_presentation(ctx, msg, channel, &store, &permissions).await;
+    }
+    send_kanban_response(channel, msg, response).await;
+    true
+}
+
+async fn send_kanban_response(
+    channel: &Arc<dyn Channel>,
+    msg: &zeroclaw_api::channel::ChannelMessage,
+    content: String,
+) {
+    if let Err(error) = channel.send(&SendMessage::reply_to(msg, content)).await {
+        ::zeroclaw_log::record!(
+            WARN,
+            ::zeroclaw_log::Event::new(module_path!(), ::zeroclaw_log::Action::Note)
+                .with_outcome(::zeroclaw_log::EventOutcome::Failure)
+                .with_attrs(::serde_json::json!({"error": error.to_string()})),
+            "Kanban command response delivery failed"
+        );
+    }
+}
+
+fn render_kanban_list(tasks: &[crate::kanban::Task]) -> String {
+    if tasks.is_empty() {
+        return channel_runtime_cli_string("channel-kanban-list-empty");
+    }
+    let mut response = channel_runtime_cli_string("channel-kanban-list-header");
+    for task in tasks {
+        let assignee = task.assignee.as_deref().unwrap_or("unassigned");
+        response.push('\n');
+        response.push_str(&channel_runtime_cli_string_with_args(
+            "channel-kanban-list-item",
+            &[
+                ("id", task.id.as_str()),
+                ("state", task.state.label()),
+                ("assignee", assignee),
+                ("title", task.title.as_str()),
+            ],
+        ));
+    }
+    response
+}
+
+async fn refresh_kanban_presentation(
+    ctx: &ChannelRuntimeContext,
+    msg: &zeroclaw_api::channel::ChannelMessage,
+    channel: &Arc<dyn Channel>,
+    store: &crate::kanban::BoardStore,
+    permissions: &crate::kanban::BoardPermissions,
+) {
+    let can_create_presentation = permissions.allows(crate::kanban::CAP_PRESENT);
+    let Some(thread_id) = msg.thread_ts.as_deref().filter(|id| !id.is_empty()) else {
+        return;
+    };
+    let recipient = msg.reply_target.trim();
+    if recipient.is_empty() {
+        return;
+    }
+    let desired_scope = crate::kanban::BoardPresentation {
+        channel: msg.channel.clone(),
+        channel_alias: msg.channel_alias.clone().unwrap_or_default(),
+        recipient: recipient.to_string(),
+        thread_id: thread_id.to_string(),
+        message_id: String::new(),
+    };
+
+    let existing = match store.presentation() {
+        Ok(existing) => existing,
+        Err(error) => {
+            log_kanban_presentation_error(ctx, error, "Kanban presentation state load failed");
+            return;
+        }
+    };
+    if let Some(existing) = existing {
+        if existing.channel != desired_scope.channel
+            || existing.channel_alias != desired_scope.channel_alias
+            || existing.recipient != desired_scope.recipient
+            || existing.thread_id != desired_scope.thread_id
+        {
+            return;
+        }
+        let text = match store.render() {
+            Ok(text) => text,
+            Err(error) => {
+                log_kanban_presentation_error(ctx, error, "Kanban board render failed");
+                return;
+            }
+        };
+        if let Err(error) = channel
+            .update_editable(&existing.recipient, &existing.message_id, &text)
+            .await
+        {
+            log_kanban_presentation_error(ctx, error, "Kanban board message update failed");
+        }
+        return;
+    }
+
+    // Only the explicitly authorized presentation profile may create the
+    // durable board message. Once the Orchestrator has bound one, an accepted
+    // state mutation may update that same message without granting the worker
+    // a second presentation surface or the ability to bind a new thread.
+    if !can_create_presentation {
+        return;
+    }
+
+    let text = match store.render() {
+        Ok(text) => text,
+        Err(error) => {
+            log_kanban_presentation_error(ctx, error, "Kanban board render failed");
+            return;
+        }
+    };
+    let message = SendMessage::new(text, recipient).in_thread(Some(thread_id.to_string()));
+    match channel.send_editable(&message).await {
+        Ok(Some(message_id)) => {
+            let presentation = crate::kanban::BoardPresentation {
+                message_id,
+                ..desired_scope
+            };
+            if let Err(error) = store.set_presentation(presentation) {
+                log_kanban_presentation_error(
+                    ctx,
+                    error,
+                    "Kanban presentation state save failed after message creation",
+                );
+            }
+        }
+        Ok(None) => {}
+        Err(error) => {
+            log_kanban_presentation_error(ctx, error, "Kanban board message creation failed");
+        }
+    }
+}
+
+fn log_kanban_presentation_error(ctx: &ChannelRuntimeContext, error: anyhow::Error, message: &str) {
+    ::zeroclaw_log::record!(
+        WARN,
+        ::zeroclaw_log::Event::new(module_path!(), ::zeroclaw_log::Action::Note)
+            .with_outcome(::zeroclaw_log::EventOutcome::Failure)
+            .with_attrs(::serde_json::json!({
+                "agent_alias": ctx.agent_alias.as_str(),
+                "error": error.to_string(),
+            })),
+        message
+    );
 }
 
 fn is_group_reply_target(reply_target: &str) -> bool {

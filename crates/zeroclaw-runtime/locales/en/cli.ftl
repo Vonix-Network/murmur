@@ -1749,6 +1749,19 @@ rpc-auth-pairing-revoked = Pairing token revoked: re-pair and re-initialize
 
 cron-agent-job-failed = The scheduled task could not be completed. Please try again or ask an administrator to check the logs.
 
+# Vonix Kanban board
+cli-kanban-header = Vonix Kanban
+cli-kanban-task-added = Task `{ $id }` added in `{ $state }`.
+cli-kanban-state-changed = [{ $profile }] task `{ $id }` is now `{ $state }`.
+cli-kanban-list-empty = No visible Kanban tasks.
+cli-kanban-list-item = `{ $id }` | { $state } | { $assignee } | { $title }
+channel-kanban-error = Kanban request refused: { $error }
+channel-kanban-task-added = [{ $profile }] added `{ $id }` in `{ $state }`.
+channel-kanban-state-changed = [{ $profile }] moved `{ $id }` to `{ $state }`.
+channel-kanban-list-empty = No visible Kanban tasks.
+channel-kanban-list-header = Visible Kanban tasks:
+channel-kanban-list-item = `{ $id }` — { $state } — { $assignee } — { $title }
+
 # Principal-owned delegation
 delegate-owned-background-unavailable = Background delegation and task management are unavailable in principal-owned sessions until task results enforce principal ownership. Use synchronous delegation instead.
 

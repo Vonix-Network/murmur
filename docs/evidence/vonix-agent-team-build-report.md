@@ -1,11 +1,11 @@
 # Vonix Agent Team local build report
 
-Date: 2026-12-04
-Candidate: `vonix-agent-team-build` at commit
-`347f2957508a597ce221ad9dbde02eb48c6faf64` (based on
-`0aa0ae724903738d29fff76e2dfc0ea3cc885777`, with the original
-ZeroClaw foundation pinned to `6c78ba59bce6a3d5079cf0c0310488770e264ad4`)
-Scope: WP1-WP4 implementation plus successor repairs; no external effect
+Date: 2026-12-07
+Candidate: `vonix-agent-team-build` WPK candidate, based exactly on
+`c508fee52b218ee1727189d03ceaf85a6cdf5afb` / tree
+`9f7f1d6674fe7a809827313e50134363387c7073`
+Ticket: `WPK-2026-12-07-v0.6`
+Scope: WP1-WP4 preservation plus WPK board implementation and local trial; no external effect
 
 ## Commands
 
@@ -18,6 +18,10 @@ Scope: WP1-WP4 implementation plus successor repairs; no external effect
 | `cargo test -p zeroclaw-channels --features channel-discord --lib mode_bindings_persist_and_isolate_threads_and_dm_users` | 0 — 1 passed, 0 failed |
 | `cargo test -p zeroclaw-channels --features channel-discord --lib bound_thread_bypasses_mention_only_admission` | 0 — 1 passed, 0 failed |
 | `cargo clippy -p zeroclaw-channels --features channel-discord --lib -- -D warnings` | 101 — pre-existing `zeroclaw-providers/src/lib.rs:1121,1125` `needless_borrows_for_generic_args` |
+| `cargo test -p zeroclaw-channels --features channel-discord --lib kanban::tests` | 0 — 5 passed, 0 failed |
+| `cargo test -p zeroclaw-channels --features channel-discord --lib` | 0 — 2070 passed, 0 failed, 2 ignored |
+| `cargo check -p zeroclaw --features agent-runtime --bin zeroclaw` | 0 |
+| `cargo check -p zeroclaw --no-default-features --bin zeroclaw` | 0 |
 | `rustfmt --edition 2024 --check tools/vonix_agent_team_harness.rs tests/system/vonix_agent_team_harness.rs` | 0 |
 | `rustc --edition 2024 tools/vonix_agent_team_harness.rs -o /tmp/vonix-agent-team-harness-final && /tmp/vonix-agent-team-harness-final` | 0 — 1 fixture test passed, 0 failed |
 | `scripts/ci/docs_quality_gate.sh` | 0 |
@@ -35,6 +39,44 @@ The strict clippy failure remains attributable to pre-existing provider code at
 `crates/zeroclaw-providers/src/lib.rs:1121` and `:1125`; Vonix channel warnings
 were addressed. The build/check paths emit the unrelated pre-existing
 `fetch_update` deprecation warning in `crates/zeroclaw-runtime/src/rpc/upload.rs:90`.
+
+## WPK board evidence
+
+- Runtime activation path: `zeroclaw task --profile <alias> ...` in
+  `src/main.rs` resolves the selected `[agents.<alias>]` and its canonical
+  risk profile, then uses `Config.data_dir` with
+  `zeroclaw_channels::kanban::BoardStore`. Discord ingress reaches the same
+  store through `process_channel_message_body` ->
+  `handle_runtime_command_for_delivery` -> the reserved `/task` handler in
+  `crates/zeroclaw-channels/src/orchestrator/mod.rs`.
+- Persistent state path: `<data-dir>/vonix/kanban.json`; mutations use the
+  load/validate/atomic-replace runtime state approach and store task fields,
+  evidence, timestamps, blocked reasons, history, and the one presentation
+  binding.
+- Focused board proof covers persistence and all six states' boundary rules,
+  list filtering, malformed command reservation, empty-evidence refusal,
+  different-profile checkoff, and single-presentation binding in
+  `crates/zeroclaw-channels/src/kanban.rs`.
+- The WP4 system harness now runs the real board API against its disposable
+  Git/Cargo fixture and records commit SHA, tree SHA, and test status in the
+  task evidence before reviewer checkoff. The earlier candidate recorded that
+  its `cargo test --test system ... --no-default-features` run was blocked
+  because the managed global Cargo source cache is read-only and the
+  writable-cache retry could not fetch an uncached crate while the network is
+  restricted; this handoff did not rerun that workspace integration test, so the
+  harness execution remains an inherited, unverified blocker rather than a
+  success claim.
+- WPK successor handoff (2026-12-07) gated the in-crate implementation on this
+  host: `cargo test -p zeroclaw-channels --features channel-discord --lib
+  kanban::tests` ran 5 tests, 0 failed; the full
+  `cargo test -p zeroclaw-channels --features channel-discord --lib` ran 2070
+  tests (2 ignored), 0 failed. The CLI surface in `src/main.rs` compiles under
+  both `--features agent-runtime` and `--no-default-features`. The system
+  harness execution status above still stands unchanged.
+- Discord editable-message integration is offline-only in this candidate:
+  `Channel::send_editable`/`update_editable`, Discord REST send/edit, and the
+  Orchestrator single-binding/update path are implemented. No bot token,
+  Gateway round trip, live thread message, or live board edit was performed.
 
 ## Local evidence
 
@@ -56,6 +98,19 @@ added a focused test. Successor Sol reviews found and drove these repairs: a con
 ## Latest successor verification
 
 The V25 repair addresses the final Sol finding: autosave keys preserve the established singleton-webhook key, while multi-webhook shared-agent autosaves retain each listener alias and remain distinct. The existing canonical-history identity regression now passes. Local V25 gates passed: `cargo fmt --all -- --check`, Discord channel `cargo check`, seven targeted tests (including the shared-agent webhook autosave regression), and `git diff --check`. Exact candidate HEAD is `347f2957508a597ce221ad9dbde02eb48c6faf64`. A fresh final Sol review of this exact successor is required before Hermes acceptance.
+
+## WPK successor handoff repairs
+
+- `src/main.rs`: the candidate insertion had attached
+  `#[cfg(feature = "agent-runtime")]` and the SOP dispatch doc comment to the
+  new `handle_task_command`, leaving `sop_admin_dispatch` ungated and calling the
+  gated `sop_admin_request` in `--no-default-features` builds. The attribute and
+  doc comment are restored to `sop_admin_dispatch`; `handle_task_command` keeps
+  its own attribute and an accurate doc comment.
+- `crates/zeroclaw-channels/src/orchestrator/mod.rs`: removed a stray blank line
+  introduced inside the unrelated Matrix typing task.
+- The remaining 13 candidate paths are byte-identical to the pinned
+  `candidate-manifest.json` hashes.
 
 ## Blocked evidence
 

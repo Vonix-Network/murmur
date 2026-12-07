@@ -1,10 +1,12 @@
 # Vonix Agent Team build plan
 
-**Ticket:** `WP0-2026-12-04-v0.5`
-**Status:** WP1-WP4 implementation candidate complete; WP5 final Sol review pending
-**Date:** 2026-12-04
+**Ticket:** `WPK-2026-12-07-v0.6-omp-successor`
+**Status:** WPK implementation candidate gated locally; successor review not performed
+**Date:** 2026-12-07
 **Candidate root:** `/home/vibegonex/DEV/vonix-agent-team`
-**Upstream:** `https://github.com/zeroclaw-labs/zeroclaw.git`
+**Candidate branch:** `vonix-agent-team-build`
+**Pinned base:** `c508fee52b218ee1727189d03ceaf85a6cdf5afb` / tree `9f7f1d6674fe7a809827313e50134363387c7073`
+**Origin:** `https://github.com/Vonix-Network/vonix-agent-team.git` (no push performed)
 
 This is a local private implementation candidate. No credentials, portal
 actions, GitHub actions, VPS work, live Discord actions, deployment, or
@@ -13,20 +15,18 @@ publication are performed by this package.
 ## Decisions and live baseline
 
 - Work stays on Oro's box for this package.
-- The local repository is not yet a Vonix GitHub fork. The existing `upstream`
-  remote is preserved and points at the upstream repository; no fork creation
-  is proven by local inspection.
-- The candidate starts from the known-good `v0.9.0` commit
-  `6c78ba59bce6a3d5079cf0c0310488770e264ad4`, not from floating upstream
-  `HEAD` (`c55cd3ac7d8870ff4ae8baff66a7cf9d6d668dcc`). A later authorized fork
-  may be based on this pinned commit.
+- The private Vonix origin remote is present locally; this run does not use it
+  for a push. The existing `upstream` remote is preserved.
+- This candidate starts exactly from the immutable WPK pin above, not from a
+  floating branch or tag.
 - Build locally first. Defer private GitHub-fork creation and Discord bot
   creation/live proof until the required portal/account authority is separately
   authorized and available.
 - ZeroClaw provides Discord aliases, named agents, provider configuration and
   routing, memory, skills, cron, MCP, approvals, and a native agent loop.
-  Vonix work extends and composes these existing surfaces; the only new
-  persistent runtime state is a conversation-to-existing-agent alias binding.
+  Vonix work extends and composes these existing surfaces. Runtime state uses
+  the canonical data directory: mode bindings remain in their existing file,
+  and the WPK board is stored in `<data-dir>/vonix/kanban.json`.
 - The current Codex marker succeeded for a non-interactive write run:
   requested model `gpt-5.6-luna`; observed live marker route
   `gpt-5.6-luna` through provider `openai`; sandbox `workspace-write`.
@@ -107,6 +107,26 @@ route gpt-5.6-luna through provider openai, sandbox workspace-write.**
   least-privilege boundary, and a local validation path. No approval bypass,
   unrestricted external surface, or parallel cache is introduced.
 
+### WPK — runtime Kanban board and WP4 board-driven trial
+
+- Persist the board at `<data-dir>/vonix/kanban.json`, using the same canonical
+  runtime data directory as existing mode state. Do not add a second agent or
+  policy registry.
+- Keep the six states, task/evidence/history fields, and transition checks in
+  `crates/zeroclaw-channels/src/kanban.rs`. Board capabilities are explicit
+  entries in the existing risk-profile `allowed_tools` source; an empty list
+  does not implicitly open this new surface.
+- The CLI uses `zeroclaw task --profile <alias> add|list|state`; Discord uses
+  the reserved `/task add|list|state` path before model routing. The
+  Orchestrator profile may bind one editable board message in its Discord
+  thread; later accepted mutations update that same message when the adapter
+  supports it.
+- The system fixture trial proves Backlog -> Ready -> In Progress -> In Review
+  -> Done with real local Git commit/tree and Cargo test evidence, refusal of
+  completion without evidence, and reviewer checkoff by a different profile.
+- Live Discord delivery, bot credentials, provider calls, external repository
+  effects, and deployment remain blocked or not performed.
+
 ### WP5 — integrated local candidate and handoff
 
 - Assemble the local candidate configuration and documentation, then run
@@ -136,8 +156,11 @@ unavailable, not that the requirement is satisfied.
 | WP3 | OMP lists `deepseek-ai/deepseek-v4.1-flash-1017` | owner/live inventory observation; local recheck hit read-only DB | OBSERVED; fresh local recheck BLOCKED |
 | WP3 | Provider authentication and live completion | credentials/live provider call | BLOCKED — not authorized |
 | WP3 | Mode presets enforce provider/model, runtime, tools, paths, approvals; starter profiles wire existing skills/cron/MCP/memory/identity | starter config, existing policy/runtime sources, local config/policy tests | PASS locally; provider completion BLOCKED |
-| WP4 | Disposable orchestrator -> builder -> reviewer harness with commit/test/read-only evidence | `tests/system/vonix_agent_team_harness.rs` | PASS locally |
+| WP4 | Disposable orchestrator -> builder -> reviewer harness with commit/test/read-only evidence | `tests/system/vonix_agent_team_harness.rs` | PASS locally; board trial included |
 | WP4 | Setup/secret/profile/thread/mode/limitations documentation and safe starter files | `docs/book/src/contributing/vonix-agent-team.md`, `examples/vonix-agent-team/` | PASS locally |
+| WPK | Persistent six-column board, fields/history, permissioned transitions, CLI/Discord routes | `crates/zeroclaw-channels/src/kanban.rs`, `src/main.rs`, `crates/zeroclaw-channels/src/orchestrator/mod.rs` | PASS locally — 5 focused tests and 2070-test channel lib suite green; CLI check green |
+| WPK | Board-driven fixture trial with real commit/tree/test evidence and negative evidence control | `tests/system/vonix_agent_team_harness.rs` | IMPLEMENTED; execution depends on local Cargo cache availability |
+| WPK | One editable Discord board message and concise state notes | Channel trait/Discord adapter/orchestrator path; no live token | OFFLINE integration implemented; live proof BLOCKED |
 | WP5 | Full integrated team proof and review | local report plus Sol review record | READY FOR SOL REVIEW; live/external claims BLOCKED |
 
 ## Local source map

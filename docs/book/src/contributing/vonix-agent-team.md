@@ -86,6 +86,52 @@ starter reviewer cannot write and the builder cannot escape its workspace.
 Skills, scheduled jobs, and MCP access remain opt-in through their existing
 per-agent bundle references. An omitted MCP bundle grants no MCP servers.
 
+## WPK Kanban board
+
+The board is runtime state under the canonical data directory:
+
+```text
+<data-dir>/vonix/kanban.json
+```
+
+It is not a second agent or policy registry. Each record contains its id,
+title, brief, assignee, state, creator, evidence records, timestamps, blocked
+reason, and state history. The states are `Backlog`, `Ready`, `In Progress`,
+`In Review`, `Done`, and `Blocked`.
+
+Board permissions resolve from the selected agent's existing risk profile
+`allowed_tools` list. The starter config names the capabilities explicitly:
+`kanban.task.list`, `kanban.task.add`, `kanban.task.ready`,
+`kanban.task.claim`, `kanban.task.complete`, `kanban.task.checkoff`,
+`kanban.task.block`, `kanban.task.unblock`, and
+`kanban.task.present`. An empty `allowed_tools` list does not grant these new
+capabilities.
+
+The local CLI route is:
+
+```text
+zeroclaw task --profile orchestrator add WPK-1 --title "Bounded change" --brief "Proof required"
+zeroclaw task --profile builder list --state Ready
+zeroclaw task --profile builder state WPK-1 claim
+zeroclaw task --profile builder state WPK-1 complete --evidence "commit=<sha> tree=<tree> tests=cargo test --offline --quiet: passed"
+zeroclaw task --profile reviewer state WPK-1 checkoff
+```
+
+Discord reserves the same operations before model routing as
+`/task add`, `/task list`, and `/task state`. Authorization and transition
+checks are runtime checks: claiming requires `Ready`, completion requires the
+assigned worker and non-empty evidence, and checkoff requires `In Review` plus
+a different profile from the worker. Blocking and unblocking require a
+non-empty reason. A malformed or unauthorized `/task` command is answered as a
+refusal and is not sent to the model as a prompt.
+
+An Orchestrator profile with `kanban.task.present` can create one editable
+board message in its bound Discord thread. Later accepted mutations update
+that same message through the channel adapter; concise acting-profile notes
+are sent as normal threaded replies. The implementation has offline adapter
+and persistence proof, but this candidate has no Discord token or live
+Gateway proof, so live message editing remains **BLOCKED**.
+
 ## Offline harness
 
 Run the deterministic disposable fixture harness with:
@@ -94,11 +140,12 @@ Run the deterministic disposable fixture harness with:
 cargo test --test test_system system::vonix_agent_team_harness -- --nocapture
 ```
 
-It creates a temporary Git/Cargo repository, commits an orchestrator plan,
-applies a builder change, runs the fixture tests, and performs a reviewer read
-without changing the fixture. The harness emits commit and test evidence in
-the disposable fixture and the candidate's build report records the command
-result. No live provider or Discord request is made.
+It creates a temporary Git/Cargo repository, creates a real runtime board task,
+moves it through Backlog -> Ready -> In Progress, refuses completion without
+evidence, applies a builder change, runs the fixture tests, records the real
+commit/tree/test payload, moves the task through In Review to Done by a
+different reviewer profile, and performs a reviewer read without changing the
+fixture. No live provider or Discord request is made.
 
 When workspace test dependencies are unavailable offline, the same proof can
 be run without the workspace test graph:
