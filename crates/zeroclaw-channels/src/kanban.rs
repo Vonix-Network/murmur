@@ -3,21 +3,46 @@
 //! The board is runtime state, not configuration or a second agent registry.
 //! It is resolved from the canonical `Config.data_dir` supplied by the caller,
 //! and actor capabilities are resolved from the active agent's existing risk
-//! profile. Every mutation reloads the file and publishes an atomic replacement
-//! so a restart observes the same board without keeping a stale policy snapshot.
+//! profile. Every mutation runs under a sibling advisory file lock, re-reads the
+//! committed state inside that lock, and publishes an atomic replacement
+//! through a uniquely named staging file, so a restart observes the same board
+//! without keeping a stale policy snapshot and concurrent CLI/Discord writers
+//! cannot clobber each other. The previous generation is retained as exactly
+//! one bounded backup that a malformed or unsupported primary may recover from;
+//! two unusable copies fail closed.
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use std::fs::{self, File, OpenOptions, TryLockError};
+use std::io::{ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use zeroclaw_config::schema::Config;
 
 pub const BOARD_DIRECTORY: &str = "vonix";
 pub const BOARD_FILE: &str = "kanban.json";
+/// Schema version this build reads and writes. A board carrying any other
+/// version is refused rather than parsed optimistically or downgraded.
+pub const BOARD_SCHEMA_VERSION: u32 = 1;
+
+/// Sibling files the store owns next to [`BOARD_FILE`]: the advisory lock that
+/// serializes read-modify-write mutations across processes, and the single
+/// bounded backup of the last known-good state.
+const BOARD_LOCK_FILE: &str = "kanban.lock";
+const BOARD_BACKUP_FILE: &str = "kanban.json.bak";
+/// How long a mutation waits for the cross-process lock before failing loud.
+/// Writes are a cheap file replace, so a holder that outlives this is wedged.
+const LOCK_WAIT_TIMEOUT: Duration = Duration::from_secs(15);
+const LOCK_RETRY_INTERVAL: Duration = Duration::from_millis(5);
+/// Process-wide writer gate: the file lock is the cross-process authority, and
+/// this mutex keeps same-process writers from contending on it at all (and from
+/// depending on a platform lock primitive that is process-scoped).
+static BOARD_WRITER_GATE: Mutex<()> = Mutex::new(());
+static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 // These are intentionally capability names, not tool registrations. They use
 // the existing risk-profile allowlist as the canonical authorization source,
@@ -33,7 +58,6 @@ pub const CAP_BLOCK: &str = "kanban.task.block";
 pub const CAP_UNBLOCK: &str = "kanban.task.unblock";
 pub const CAP_PRESENT: &str = "kanban.task.present";
 const CAP_ALL: &str = "kanban.task.*";
-const SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
@@ -174,10 +198,72 @@ pub struct BoardState {
 impl Default for BoardState {
     fn default() -> Self {
         Self {
-            schema_version: SCHEMA_VERSION,
+            schema_version: BOARD_SCHEMA_VERSION,
             tasks: BTreeMap::new(),
             presentation: None,
         }
+    }
+}
+
+impl BoardState {
+    /// Refuse a parsed board that is structurally valid JSON but not a board
+    /// this build can act on. Runs on both the primary and the backup, so the
+    /// recovery path never accepts data the primary would be refused for.
+    fn validate(self, source: &Path) -> Result<Self> {
+        if self.schema_version != BOARD_SCHEMA_VERSION {
+            bail!(
+                "board state {} has unsupported schema version {} (this build supports {})",
+                source.display(),
+                self.schema_version,
+                BOARD_SCHEMA_VERSION
+            );
+        }
+        for (key, task) in &self.tasks {
+            if task.id != *key {
+                bail!(
+                    "board state {} has task key `{key}` describing task id `{}`",
+                    source.display(),
+                    task.id
+                );
+            }
+            for (field, value) in [
+                ("id", task.id.as_str()),
+                ("title", task.title.as_str()),
+                ("brief", task.brief.as_str()),
+                ("created_by", task.created_by.as_str()),
+            ] {
+                if value.trim().is_empty() {
+                    bail!(
+                        "board state {} has task `{key}` with an empty {field}",
+                        source.display()
+                    );
+                }
+            }
+        }
+        if let Some(presentation) = self.presentation.as_ref() {
+            for (field, value) in [
+                ("channel", presentation.channel.as_str()),
+                ("recipient", presentation.recipient.as_str()),
+                ("thread_id", presentation.thread_id.as_str()),
+                ("message_id", presentation.message_id.as_str()),
+            ] {
+                if value.trim().is_empty() {
+                    bail!(
+                        "board state {} has a presentation with an empty {field}",
+                        source.display()
+                    );
+                }
+            }
+        }
+        Ok(self)
+    }
+
+    /// Test hook for the unsupported-version cases. No production path can
+    /// mint a board with a foreign schema version.
+    #[cfg(test)]
+    fn with_schema_version(mut self, version: u32) -> Self {
+        self.schema_version = version;
+        self
     }
 }
 
@@ -263,15 +349,124 @@ impl BoardStore {
         &self.path
     }
 
+    fn backup_path(&self) -> PathBuf {
+        self.path.with_file_name(BOARD_BACKUP_FILE)
+    }
+
+    fn lock_path(&self) -> PathBuf {
+        self.path.with_file_name(BOARD_LOCK_FILE)
+    }
+
+    /// Load the board, recovering from the last known-good backup when the
+    /// primary is malformed or carries an unsupported schema version.
+    ///
+    /// Recovery is bounded to exactly the one sibling backup this store
+    /// writes, and the backup passes the same validation as the primary: a
+    /// corrupt pair fails closed instead of yielding an empty board. A
+    /// recovered state is written back over the primary so the next load sees
+    /// a valid file; that rewrite is a restore of already-accepted state, not
+    /// a new mutation, and a failed restore is logged without discarding the
+    /// backup the caller is reading from.
     pub fn load(&self) -> Result<BoardState> {
-        if !self.path.exists() {
-            return Ok(BoardState::default());
+        self.load_state("read")
+    }
+
+    fn load_state(&self, actor: &str) -> Result<BoardState> {
+        let (state, recovered) = self.load_with_recovery(actor)?;
+        if recovered && let Err(error) = self.restore_primary(&state) {
+            ::zeroclaw_log::record!(
+                WARN,
+                ::zeroclaw_log::Event::new(module_path!(), ::zeroclaw_log::Action::Note)
+                    .with_outcome(::zeroclaw_log::EventOutcome::Failure)
+                    .with_attrs(::serde_json::json!({
+                        "path": self.path.display().to_string(),
+                        "error": format!("{error:#}"),
+                    })),
+                "Kanban board recovered from backup but the primary could not be restored"
+            );
         }
-        let bytes = fs::read(&self.path)
-            .with_context(|| format!("failed to read board state {}", self.path.display()))?;
-        let state = serde_json::from_slice(&bytes)
-            .with_context(|| format!("failed to parse board state {}", self.path.display()))?;
         Ok(state)
+    }
+
+    /// Classify the primary file. A read error (permissions, I/O) is an
+    /// operational failure and propagates; only *unusable content* is eligible
+    /// for backup recovery, so a permissions problem cannot be silently
+    /// resolved by reading different data.
+    fn read_primary(&self) -> Result<PrimaryRead> {
+        match fs::read(&self.path) {
+            Ok(bytes) => Ok(match parse_board(&bytes, &self.path) {
+                Ok(state) => PrimaryRead::Valid(state),
+                Err(error) => PrimaryRead::Unusable(error),
+            }),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(PrimaryRead::Missing),
+            Err(error) => Err(error)
+                .with_context(|| format!("failed to read board state {}", self.path.display())),
+        }
+    }
+
+    fn read_backup(&self) -> Result<Option<BoardState>> {
+        let backup_path = self.backup_path();
+        match fs::read(&backup_path) {
+            Ok(bytes) => parse_board(&bytes, &backup_path).map(Some),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error)
+                .with_context(|| format!("failed to read board backup {}", backup_path.display())),
+        }
+    }
+
+    /// Read the canonical state, falling back to the bounded backup. Returns
+    /// whether the value came from the backup, so the caller can restore the
+    /// primary.
+    fn load_with_recovery(&self, actor: &str) -> Result<(BoardState, bool)> {
+        let primary_error = match self.read_primary()? {
+            PrimaryRead::Valid(state) => return Ok((state, false)),
+            PrimaryRead::Missing => return Ok((BoardState::default(), false)),
+            PrimaryRead::Unusable(error) => error,
+        };
+        let backup_path = self.backup_path();
+        let backup = match self.read_backup() {
+            Ok(Some(state)) => state,
+            Ok(None) => {
+                return Err(primary_error.context(format!(
+                    "board state is unusable and no backup exists at {}",
+                    backup_path.display()
+                )));
+            }
+            Err(backup_error) => {
+                bail!(
+                    "board state {} is unusable and its backup {} is unusable too; refusing \
+                     to continue with unknown state (primary: {primary_error:#}; backup: \
+                     {backup_error:#})",
+                    self.path.display(),
+                    backup_path.display()
+                );
+            }
+        };
+        ::zeroclaw_log::record!(
+            WARN,
+            ::zeroclaw_log::Event::new(module_path!(), ::zeroclaw_log::Action::Note)
+                .with_outcome(::zeroclaw_log::EventOutcome::Unknown)
+                .with_attrs(::serde_json::json!({
+                    "primary": self.path.display().to_string(),
+                    "backup": backup_path.display().to_string(),
+                    "error": format!("{primary_error:#}"),
+                    "actor": actor,
+                })),
+            "Kanban board state recovered from backup"
+        );
+        Ok((backup, true))
+    }
+
+    /// Rewrite a validated backup state over the primary. Serialized with
+    /// every mutation, and it re-reads first: another process may already
+    /// have restored a valid primary between our read and this write.
+    fn restore_primary(&self, recovered: &BoardState) -> Result<()> {
+        self.with_writer_lock(|| {
+            if matches!(self.read_primary()?, PrimaryRead::Valid(_)) {
+                return Ok(());
+            }
+            self.persist(recovered)
+        })
     }
 
     pub fn list(
@@ -310,32 +505,32 @@ impl BoardStore {
         let id = required_text("task id", &input.id)?;
         let title = required_text("task title", &input.title)?;
         let brief = required_text("task brief", &input.brief)?;
-        let mut state = self.load()?;
-        if state.tasks.contains_key(id) {
-            bail!("task `{id}` already exists");
-        }
-        let now = now_secs();
-        let task = Task {
-            id: id.to_string(),
-            title: title.to_string(),
-            brief: brief.to_string(),
-            assignee: None,
-            state: TaskState::Backlog,
-            created_by: actor.to_string(),
-            evidence: Vec::new(),
-            created_at: now,
-            updated_at: now,
-            state_history: vec![StateHistoryEntry {
+        self.mutate(actor, |state| {
+            if state.tasks.contains_key(id) {
+                bail!("task `{id}` already exists");
+            }
+            let now = now_secs();
+            let task = Task {
+                id: id.to_string(),
+                title: title.to_string(),
+                brief: brief.to_string(),
+                assignee: None,
                 state: TaskState::Backlog,
-                changed_by: actor.to_string(),
-                reason: Some("task created".to_string()),
-                timestamp: now,
-            }],
-            blocked_reason: None,
-        };
-        state.tasks.insert(task.id.clone(), task.clone());
-        self.write(&state)?;
-        Ok(task)
+                created_by: actor.to_string(),
+                evidence: Vec::new(),
+                created_at: now,
+                updated_at: now,
+                state_history: vec![StateHistoryEntry {
+                    state: TaskState::Backlog,
+                    changed_by: actor.to_string(),
+                    reason: Some("task created".to_string()),
+                    timestamp: now,
+                }],
+                blocked_reason: None,
+            };
+            state.tasks.insert(task.id.clone(), task.clone());
+            Ok(task)
+        })
     }
 
     pub fn transition(
@@ -348,107 +543,109 @@ impl BoardStore {
         reason: Option<&str>,
     ) -> Result<BoardMutation> {
         require_capability(permissions, action.required_capability())?;
-        let mut state = self.load()?;
-        let task = state
-            .tasks
-            .get_mut(task_id.trim())
-            .with_context(|| format!("task `{task_id}` was not found"))?;
-        let prior = task.state;
-        let now = now_secs();
-        let mut transition_reason = reason.map(str::trim).filter(|value| !value.is_empty());
+        self.mutate(actor, |state| {
+            let task = state
+                .tasks
+                .get_mut(task_id.trim())
+                .with_context(|| format!("task `{task_id}` was not found"))?;
+            let prior = task.state;
+            let now = now_secs();
+            let mut transition_reason = reason.map(str::trim).filter(|value| !value.is_empty());
 
-        match action {
-            TaskAction::Ready => {
-                ensure_state(task, TaskState::Backlog, action)?;
-                task.state = TaskState::Ready;
-            }
-            TaskAction::Claim => {
-                ensure_state(task, TaskState::Ready, action)?;
-                task.assignee = Some(actor.to_string());
-                task.state = TaskState::InProgress;
-            }
-            TaskAction::Complete => {
-                ensure_state(task, TaskState::InProgress, action)?;
-                if task.assignee.as_deref() != Some(actor) {
-                    bail!(
-                        "task `{task_id}` can only be completed by its assigned worker ({})",
-                        task.assignee.as_deref().unwrap_or("unassigned")
-                    );
+            match action {
+                TaskAction::Ready => {
+                    ensure_state(task, TaskState::Backlog, action)?;
+                    task.state = TaskState::Ready;
                 }
-                let value = required_text("completion evidence", evidence.unwrap_or_default())?;
-                task.evidence.push(EvidenceRecord {
-                    value: value.to_string(),
-                    recorded_by: actor.to_string(),
-                    recorded_at: now,
+                TaskAction::Claim => {
+                    ensure_state(task, TaskState::Ready, action)?;
+                    task.assignee = Some(actor.to_string());
+                    task.state = TaskState::InProgress;
+                }
+                TaskAction::Complete => {
+                    ensure_state(task, TaskState::InProgress, action)?;
+                    if task.assignee.as_deref() != Some(actor) {
+                        bail!(
+                            "task `{task_id}` can only be completed by its assigned worker ({})",
+                            task.assignee.as_deref().unwrap_or("unassigned")
+                        );
+                    }
+                    let value = required_text("completion evidence", evidence.unwrap_or_default())?;
+                    task.evidence.push(EvidenceRecord {
+                        value: value.to_string(),
+                        recorded_by: actor.to_string(),
+                        recorded_at: now,
+                    });
+                    task.state = TaskState::InReview;
+                }
+                TaskAction::Checkoff => {
+                    ensure_state(task, TaskState::InReview, action)?;
+                    let worker = task
+                        .assignee
+                        .as_deref()
+                        .with_context(|| format!("task `{task_id}` has no worker to check off"))?;
+                    if worker == actor {
+                        bail!("checkoff requires a different profile from worker `{worker}`");
+                    }
+                    task.state = TaskState::Done;
+                }
+                TaskAction::Block => {
+                    if task.state == TaskState::Done {
+                        bail!("task `{task_id}` is Done and cannot be blocked");
+                    }
+                    let value = required_text("block reason", reason.unwrap_or_default())?;
+                    task.blocked_reason = Some(value.to_string());
+                    task.state = TaskState::Blocked;
+                    transition_reason = Some(value);
+                }
+                TaskAction::Unblock => {
+                    ensure_state(task, TaskState::Blocked, action)?;
+                    let value = required_text("unblock reason", reason.unwrap_or_default())?;
+                    task.blocked_reason = None;
+                    task.state = TaskState::Ready;
+                    transition_reason = Some(value);
+                }
+            }
+
+            task.updated_at = now;
+            let history_reason = transition_reason
+                .map(ToString::to_string)
+                .or_else(|| {
+                    (action == TaskAction::Block)
+                        .then(|| task.blocked_reason.clone())
+                        .flatten()
+                })
+                .or_else(|| {
+                    (action == TaskAction::Complete).then(|| "evidence recorded".to_string())
                 });
-                task.state = TaskState::InReview;
-            }
-            TaskAction::Checkoff => {
-                ensure_state(task, TaskState::InReview, action)?;
-                let worker = task
-                    .assignee
-                    .as_deref()
-                    .with_context(|| format!("task `{task_id}` has no worker to check off"))?;
-                if worker == actor {
-                    bail!("checkoff requires a different profile from worker `{worker}`");
-                }
-                task.state = TaskState::Done;
-            }
-            TaskAction::Block => {
-                if task.state == TaskState::Done {
-                    bail!("task `{task_id}` is Done and cannot be blocked");
-                }
-                let value = required_text("block reason", reason.unwrap_or_default())?;
-                task.blocked_reason = Some(value.to_string());
-                task.state = TaskState::Blocked;
-                transition_reason = Some(value);
-            }
-            TaskAction::Unblock => {
-                ensure_state(task, TaskState::Blocked, action)?;
-                let value = required_text("unblock reason", reason.unwrap_or_default())?;
-                task.blocked_reason = None;
-                task.state = TaskState::Ready;
-                transition_reason = Some(value);
-            }
-        }
-
-        task.updated_at = now;
-        let history_reason = transition_reason
-            .map(ToString::to_string)
-            .or_else(|| {
-                (action == TaskAction::Block)
-                    .then(|| task.blocked_reason.clone())
-                    .flatten()
+            task.state_history.push(StateHistoryEntry {
+                state: task.state,
+                changed_by: actor.to_string(),
+                reason: history_reason,
+                timestamp: now,
+            });
+            debug_assert_ne!(prior, task.state, "accepted transition must change state");
+            Ok(BoardMutation {
+                task: task.clone(),
+                action,
             })
-            .or_else(|| (action == TaskAction::Complete).then(|| "evidence recorded".to_string()));
-        task.state_history.push(StateHistoryEntry {
-            state: task.state,
-            changed_by: actor.to_string(),
-            reason: history_reason,
-            timestamp: now,
-        });
-        debug_assert_ne!(prior, task.state, "accepted transition must change state");
-        let updated_task = task.clone();
-        self.write(&state)?;
-        Ok(BoardMutation {
-            task: updated_task,
-            action,
         })
     }
 
     pub fn set_presentation(&self, presentation: BoardPresentation) -> Result<()> {
-        let mut state = self.load()?;
-        if let Some(existing) = state.presentation.as_ref()
-            && existing != &presentation
-        {
-            bail!(
-                "board presentation is already bound to {}:{}",
-                existing.channel,
-                existing.thread_id
-            );
-        }
-        state.presentation = Some(presentation);
-        self.write(&state)
+        self.mutate("presentation", |state| {
+            if let Some(existing) = state.presentation.as_ref()
+                && existing != &presentation
+            {
+                bail!(
+                    "board presentation is already bound to {}:{}",
+                    existing.channel,
+                    existing.thread_id
+                );
+            }
+            state.presentation = Some(presentation);
+            Ok(())
+        })
     }
 
     pub fn presentation(&self) -> Result<Option<BoardPresentation>> {
@@ -459,26 +656,110 @@ impl BoardStore {
         Ok(render_board(&self.load()?))
     }
 
-    fn write(&self, state: &BoardState) -> Result<()> {
+    /// Render the board into at most `max_chars` characters, keeping the
+    /// one-message contract and disclosing any withheld rows. See
+    /// [`render_board_with_limit`].
+    pub fn render_with_limit(&self, max_chars: usize) -> Result<String> {
+        Ok(render_board_with_limit(&self.load()?, max_chars))
+    }
+
+    /// Apply one read-modify-write transaction under the writer lock.
+    ///
+    /// The state is re-read *inside* the lock, so the decision that can lose a
+    /// sibling update is made against what is actually committed, never a
+    /// snapshot taken before another writer ran. A validation failure drops
+    /// the mutation and leaves the committed board untouched; no restore is
+    /// attempted here because the successful branch rewrites the primary.
+    fn mutate<T>(
+        &self,
+        actor: &str,
+        apply: impl FnOnce(&mut BoardState) -> Result<T>,
+    ) -> Result<T> {
+        self.with_writer_lock(|| {
+            let (mut state, _) = self.load_with_recovery(actor)?;
+            let result = apply(&mut state)?;
+            self.persist(&state)?;
+            Ok(result)
+        })
+    }
+
+    /// Run `body` while holding both the process-wide gate and the advisory
+    /// file lock. The file lock is scoped to an open file description, so it
+    /// is released by the kernel if the holder exits.
+    fn with_writer_lock<T>(&self, body: impl FnOnce() -> Result<T>) -> Result<T> {
+        let _gate: MutexGuard<'_, ()> = BOARD_WRITER_GATE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let parent = self
             .path
             .parent()
             .context("board state path has no parent directory")?;
         fs::create_dir_all(parent)
             .with_context(|| format!("failed to create board directory {}", parent.display()))?;
-        let temp = parent.join(format!(".kanban.json.{}.tmp", std::process::id()));
-        let bytes = serde_json::to_vec_pretty(state).context("failed to serialize board state")?;
-        let mut file = OpenOptions::new()
+        let lock_path = self.lock_path();
+        let file = OpenOptions::new()
             .create(true)
-            .truncate(true)
+            .read(true)
             .write(true)
-            .open(&temp)
-            .with_context(|| format!("failed to open board temp file {}", temp.display()))?;
-        file.write_all(&bytes)
-            .with_context(|| format!("failed to write board temp file {}", temp.display()))?;
-        file.sync_all()
-            .with_context(|| format!("failed to sync board temp file {}", temp.display()))?;
-        drop(file);
+            .truncate(false)
+            .open(&lock_path)
+            .with_context(|| format!("failed to open board lock {}", lock_path.display()))?;
+        acquire_file_lock(&file, &lock_path)?;
+        body()
+    }
+
+    /// Atomically publish `state`, retaining the previous generation as the
+    /// single bounded backup. Only a state this build just serialized is
+    /// written, so the backup can never hold unbounded or foreign data.
+    fn persist(&self, state: &BoardState) -> Result<()> {
+        let parent = self
+            .path
+            .parent()
+            .context("board state path has no parent directory")?;
+        fs::create_dir_all(parent)
+            .with_context(|| format!("failed to create board directory {}", parent.display()))?;
+        let bytes = serde_json::to_vec_pretty(state).context("failed to serialize board state")?;
+        let temp = stage_bytes(parent, "tmp", &bytes)?;
+        // Backup the previous committed generation before replacing it, so a
+        // crash between these two steps leaves either the old primary or the
+        // new one, and always a valid backup. Unusable primary bytes are never
+        // promoted: overwriting the good backup with them would destroy the
+        // only recovery source.
+        let backup_path = self.backup_path();
+        match fs::read(&self.path) {
+            Ok(previous) if parse_board(&previous, &self.path).is_err() => {}
+            Ok(previous) => {
+                let backup_temp = stage_bytes(parent, "bak.tmp", &previous)?;
+                // The backup is a recovery aid, not canonical state, so it does
+                // not need the primary's atomic replace. Removing first is what
+                // makes the replacement work on platforms whose rename refuses
+                // an existing target; a crash here leaves the primary intact
+                // and merely no new backup generation.
+                match fs::remove_file(&backup_path) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == ErrorKind::NotFound => {}
+                    Err(error) => {
+                        let _ = fs::remove_file(&backup_temp);
+                        return Err(error).with_context(|| {
+                            format!("failed to rotate board backup {}", backup_path.display())
+                        });
+                    }
+                }
+                fs::rename(&backup_temp, &backup_path).with_context(|| {
+                    format!("failed to install board backup {}", backup_path.display())
+                })?;
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => {
+                let _ = fs::remove_file(&temp);
+                return Err(error).with_context(|| {
+                    format!(
+                        "failed to read previous board state {}",
+                        self.path.display()
+                    )
+                });
+            }
+        }
         fs::rename(&temp, &self.path).with_context(|| {
             format!(
                 "failed to atomically replace board state {} with {}",
@@ -487,6 +768,77 @@ impl BoardStore {
             )
         })?;
         Ok(())
+    }
+}
+
+/// Outcome of inspecting the primary file. Separating missing/unusable/valid
+/// keeps I/O failures (`Err`) distinct from content this build refuses
+/// (`Unusable`), which is the only case backup recovery may answer.
+enum PrimaryRead {
+    Missing,
+    Valid(BoardState),
+    Unusable(anyhow::Error),
+}
+
+fn parse_board(bytes: &[u8], source: &Path) -> Result<BoardState> {
+    let state: BoardState = serde_json::from_slice(bytes)
+        .with_context(|| format!("failed to parse board state {}", source.display()))?;
+    state.validate(source)
+}
+
+/// Stage `bytes` in a fresh file whose name carries the pid plus a
+/// process-local sequence, so concurrent writers in one process and writers in
+/// different processes never share a staging path. `create_new` additionally
+/// refuses a path left behind by an earlier crash; that is retried under a new
+/// sequence number instead of failing the mutation.
+fn stage_bytes(parent: &Path, suffix: &str, bytes: &[u8]) -> Result<PathBuf> {
+    for _ in 0..16 {
+        let sequence = TEMP_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let path = parent.join(format!(
+            ".kanban.json.{}.{sequence}.{suffix}",
+            std::process::id()
+        ));
+        match OpenOptions::new().create_new(true).write(true).open(&path) {
+            Ok(mut file) => {
+                file.write_all(bytes)
+                    .with_context(|| format!("failed to write {}", path.display()))?;
+                file.sync_all()
+                    .with_context(|| format!("failed to sync {}", path.display()))?;
+                return Ok(path);
+            }
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+            Err(error) => {
+                return Err(error)
+                    .with_context(|| format!("failed to create staging file {}", path.display()));
+            }
+        }
+    }
+    bail!(
+        "failed to allocate an unused board staging file in {} after repeated collisions",
+        parent.display()
+    )
+}
+
+/// Wait for the advisory exclusive lock, failing loud instead of blocking
+/// forever on a wedged holder.
+fn acquire_file_lock(file: &File, path: &Path) -> Result<()> {
+    let started = Instant::now();
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(()),
+            Err(TryLockError::WouldBlock) if started.elapsed() < LOCK_WAIT_TIMEOUT => {
+                std::thread::sleep(LOCK_RETRY_INTERVAL);
+            }
+            Err(TryLockError::WouldBlock) => bail!(
+                "timed out after {}s waiting for board lock {}",
+                LOCK_WAIT_TIMEOUT.as_secs(),
+                path.display()
+            ),
+            Err(TryLockError::Error(error)) => {
+                return Err(error)
+                    .with_context(|| format!("failed to lock board state at {}", path.display()));
+            }
+        }
     }
 }
 
@@ -528,43 +880,162 @@ fn now_secs() -> u64 {
 
 #[must_use]
 pub fn render_board(state: &BoardState) -> String {
-    let mut out = String::from("**Vonix Kanban**\n");
-    for column in [
-        TaskState::Backlog,
-        TaskState::Ready,
-        TaskState::InProgress,
-        TaskState::InReview,
-        TaskState::Done,
-        TaskState::Blocked,
-    ] {
-        out.push_str("\n**");
-        out.push_str(column.label());
-        out.push_str("**\n");
+    render_board_entries(&board_entries(state), None)
+}
+
+/// Render the board into one bounded message for transports with a hard
+/// character cap.
+///
+/// The one-message contract is preserved by keeping the leading task rows that
+/// fit and appending an explicit footer naming how many were withheld, so a
+/// large board degrades visibly instead of losing rows silently. The unit of
+/// the cap is a whole row: a task line or column header is never split, so a
+/// multi-byte character can never be cut in half. The result is at most
+/// `max_chars` characters; only a cap smaller than the header plus footer is
+/// clamped, still on a character boundary.
+#[must_use]
+pub fn render_board_with_limit(state: &BoardState, max_chars: usize) -> String {
+    let entries = board_entries(state);
+    let total_tasks = entries.iter().filter(|entry| entry.task).count();
+    let full = render_board_entries(&entries, None);
+    if full.chars().count() <= max_chars {
+        return full;
+    }
+    // Text size is monotonic in `keep`: adding a row only adds text, and a
+    // column whose rows all dropped disappears entirely. Binary search is
+    // therefore exact, and stays cheap for a large board.
+    let (mut low, mut high, mut best) = (0usize, total_tasks, 0usize);
+    while low <= high {
+        let mid = low + (high - low) / 2;
+        let rendered = render_board_entries(&entries, Some((mid, total_tasks - mid)));
+        if rendered.chars().count() <= max_chars {
+            best = mid;
+            if mid == total_tasks {
+                break;
+            }
+            low = mid + 1;
+        } else if mid == 0 {
+            break;
+        } else {
+            high = mid - 1;
+        }
+    }
+    clamp_chars(
+        render_board_entries(&entries, Some((best, total_tasks - best))),
+        max_chars,
+    )
+}
+
+/// One rendered row of the board plus the column it belongs to, so a bounded
+/// render can drop rows without inventing empty columns.
+struct BoardEntry {
+    column: &'static str,
+    text: String,
+    task: bool,
+}
+
+const BOARD_COLUMNS: [TaskState; 6] = [
+    TaskState::Backlog,
+    TaskState::Ready,
+    TaskState::InProgress,
+    TaskState::InReview,
+    TaskState::Done,
+    TaskState::Blocked,
+];
+
+fn board_entries(state: &BoardState) -> Vec<BoardEntry> {
+    let mut entries = Vec::new();
+    for column in BOARD_COLUMNS {
         let tasks = state.tasks.values().filter(|task| task.state == column);
         let mut count = 0;
         for task in tasks {
             count += 1;
             let assignee = task.assignee.as_deref().unwrap_or("unassigned");
-            out.push_str("• `");
-            out.push_str(&task.id);
-            out.push_str("` ");
-            out.push_str(&task.title);
-            out.push_str(" — ");
-            out.push_str(assignee);
+            let mut text = String::from("• `");
+            text.push_str(&task.id);
+            text.push_str("` ");
+            text.push_str(&task.title);
+            text.push_str(" — ");
+            text.push_str(assignee);
             if column == TaskState::Blocked
                 && let Some(reason) = task.blocked_reason.as_deref()
             {
-                out.push_str(" (reason: ");
-                out.push_str(reason);
-                out.push(')');
+                text.push_str(" (reason: ");
+                text.push_str(reason);
+                text.push(')');
             }
-            out.push('\n');
+            text.push('\n');
+            entries.push(BoardEntry {
+                column: column.label(),
+                text,
+                task: true,
+            });
         }
         if count == 0 {
-            out.push_str("_empty_\n");
+            entries.push(BoardEntry {
+                column: column.label(),
+                text: "_empty_\n".to_string(),
+                task: false,
+            });
         }
     }
-    out.trim_end().to_string()
+    entries
+}
+
+/// Render entries in board order. `keep` selects the leading
+/// `total_tasks - omitted` task rows; keep it `None` for the complete board.
+fn render_board_entries(entries: &[BoardEntry], keep: Option<(usize, usize)>) -> String {
+    let mut sections: Vec<String> = Vec::new();
+    let mut seen_tasks = 0usize;
+    let mut current: Option<(&str, String)> = None;
+    for entry in entries {
+        if entry.task {
+            seen_tasks += 1;
+            if keep.is_some_and(|(keep, _)| seen_tasks > keep) {
+                continue;
+            }
+        }
+        match current.as_mut() {
+            Some((column, body)) if *column == entry.column => body.push_str(&entry.text),
+            _ => {
+                if let Some((column, body)) = current.take() {
+                    sections.push(format!("**{column}**\n{}", body.trim_end()));
+                }
+                current = Some((entry.column, entry.text.clone()));
+            }
+        }
+    }
+    if let Some((column, body)) = current {
+        sections.push(format!("**{column}**\n{}", body.trim_end()));
+    }
+
+    let mut out = String::from("**Vonix Kanban**");
+    for section in &sections {
+        out.push_str("\n\n");
+        out.push_str(section);
+    }
+    if let Some((_, omitted)) = keep
+        && omitted > 0
+    {
+        out.push_str(&format!(
+            "\n\n_+{omitted} more tasks not shown; run `/task list`._"
+        ));
+    }
+    out
+}
+
+/// Last-resort cap, still on a character boundary: only a limit smaller than
+/// the board header can reach it.
+fn clamp_chars(mut text: String, max_chars: usize) -> String {
+    if text.chars().count() <= max_chars {
+        return text;
+    }
+    let end = text
+        .char_indices()
+        .nth(max_chars)
+        .map_or(text.len(), |(index, _)| index);
+    text.truncate(end);
+    text
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -941,5 +1412,537 @@ mod tests {
             ..presentation
         };
         assert!(store.set_presentation(second).is_err());
+    }
+
+    fn ready_worker_permissions() -> BoardPermissions {
+        permissions(&[CAP_ADD, CAP_READY, CAP_CLAIM])
+    }
+
+    #[test]
+    fn concurrent_threaded_mutations_never_lose_an_accepted_task() {
+        const WRITERS: usize = 8;
+        const TASKS_PER_WRITER: usize = 12;
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path().to_path_buf();
+        let perms = ready_worker_permissions();
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(WRITERS));
+        let handles: Vec<_> = (0..WRITERS)
+            .map(|writer| {
+                let root = root.clone();
+                let barrier = std::sync::Arc::clone(&barrier);
+                let perms = perms.clone();
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    let store = BoardStore::new(&root);
+                    for index in 0..TASKS_PER_WRITER {
+                        let id = format!("W-{writer}-{index}");
+                        store
+                            .add(
+                                "orchestrator",
+                                &perms,
+                                NewTask {
+                                    id: id.clone(),
+                                    title: format!("task {id}"),
+                                    brief: "concurrency pressure".into(),
+                                },
+                            )
+                            .unwrap_or_else(|error| panic!("add {id} lost: {error}"));
+                        store
+                            .transition("orchestrator", &perms, &id, TaskAction::Ready, None, None)
+                            .unwrap_or_else(|error| panic!("ready {id} lost: {error}"));
+                    }
+                })
+            })
+            .collect();
+        for handle in handles {
+            handle.join().expect("writer thread");
+        }
+
+        let state = BoardStore::new(&root).load().expect("final board");
+        assert_eq!(
+            state.tasks.len(),
+            WRITERS * TASKS_PER_WRITER,
+            "every accepted add must survive sibling writers"
+        );
+        for (key, task) in &state.tasks {
+            assert_eq!(
+                task.state,
+                TaskState::Ready,
+                "task {key} lost its transition"
+            );
+            assert_eq!(
+                task.state_history.len(),
+                2,
+                "task {key} lost history under contention"
+            );
+            assert_eq!(task.state_history[1].state, TaskState::Ready);
+        }
+    }
+
+    /// Real second process: the advisory lock is the only thing that can
+    /// serialize writers that do not share memory, so this exercises the
+    /// production path across a genuine process boundary.
+    #[cfg(unix)]
+    #[test]
+    fn concurrent_child_process_mutations_never_lose_a_task() {
+        const CHILDREN: usize = 4;
+        const TASKS_PER_CHILD: usize = 6;
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path().to_path_buf();
+        // Seed the file so a child never races board creation itself.
+        BoardStore::new(&root)
+            .add(
+                "orchestrator",
+                &permissions(&[CAP_ADD]),
+                NewTask {
+                    id: "seed".into(),
+                    title: "seed".into(),
+                    brief: "seed".into(),
+                },
+            )
+            .expect("seed board");
+
+        let exe = std::env::current_exe().expect("current test binary");
+        let mut children = Vec::new();
+        for child in 0..CHILDREN {
+            children.push(
+                std::process::Command::new(&exe)
+                    .arg("kanban::tests::child_process_board_writer")
+                    .arg("--exact")
+                    .arg("--ignored")
+                    .arg("--nocapture")
+                    .env(CHILD_BOARD_DIR_ENV, &root)
+                    .env(CHILD_WRITER_ENV, child.to_string())
+                    .env(CHILD_TASK_COUNT_ENV, TASKS_PER_CHILD.to_string())
+                    .spawn()
+                    .expect("spawn board writer child"),
+            );
+        }
+        for mut child in children {
+            let status = child.wait().expect("wait board writer child");
+            assert!(status.success(), "board writer child failed: {status}");
+        }
+
+        let state = BoardStore::new(&root).load().expect("final board");
+        assert_eq!(
+            state.tasks.len(),
+            1 + CHILDREN * TASKS_PER_CHILD,
+            "a cross-process writer lost an accepted task"
+        );
+        for child in 0..CHILDREN {
+            for index in 0..TASKS_PER_CHILD {
+                let id = format!("C-{child}-{index}");
+                let task = state
+                    .tasks
+                    .get(&id)
+                    .unwrap_or_else(|| panic!("task {id} missing after child writers"));
+                assert_eq!(task.state, TaskState::InProgress);
+                assert_eq!(task.assignee.as_deref(), Some("builder"));
+                assert_eq!(task.state_history.len(), 3);
+            }
+        }
+        // No staging or lock leftovers that could collide with the next run.
+        let board_dir = root.join(BOARD_DIRECTORY);
+        let leftovers: Vec<_> = fs::read_dir(&board_dir)
+            .expect("board directory")
+            .filter_map(|entry| entry.ok())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".tmp"))
+            .collect();
+        assert!(leftovers.is_empty(), "staging files leaked: {leftovers:?}");
+    }
+
+    #[cfg(unix)]
+    const CHILD_BOARD_DIR_ENV: &str = "ZEROCLAW_KANBAN_TEST_CHILD_DIR";
+    #[cfg(unix)]
+    const CHILD_WRITER_ENV: &str = "ZEROCLAW_KANBAN_TEST_CHILD_WRITER";
+    #[cfg(unix)]
+    const CHILD_TASK_COUNT_ENV: &str = "ZEROCLAW_KANBAN_TEST_CHILD_TASKS";
+
+    /// Body for the child process in
+    /// [`concurrent_child_process_mutations_never_lose_a_task`]. Ignored so a
+    /// normal test run never executes it directly.
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "spawned only by concurrent_child_process_mutations_never_lose_a_task"]
+    fn child_process_board_writer() {
+        let Ok(root) = std::env::var(CHILD_BOARD_DIR_ENV) else {
+            return;
+        };
+        let writer: usize = std::env::var(CHILD_WRITER_ENV)
+            .expect("writer index")
+            .parse()
+            .expect("numeric writer index");
+        let tasks: usize = std::env::var(CHILD_TASK_COUNT_ENV)
+            .expect("task count")
+            .parse()
+            .expect("numeric task count");
+        let store = BoardStore::new(Path::new(&root));
+        let perms = ready_worker_permissions();
+        for index in 0..tasks {
+            let id = format!("C-{writer}-{index}");
+            store
+                .add(
+                    "orchestrator",
+                    &perms,
+                    NewTask {
+                        id: id.clone(),
+                        title: format!("child task {id}"),
+                        brief: "cross-process pressure".into(),
+                    },
+                )
+                .unwrap_or_else(|error| panic!("child add {id} lost: {error}"));
+            store
+                .transition("orchestrator", &perms, &id, TaskAction::Ready, None, None)
+                .unwrap_or_else(|error| panic!("child ready {id} lost: {error}"));
+            store
+                .transition("builder", &perms, &id, TaskAction::Claim, None, None)
+                .unwrap_or_else(|error| panic!("child claim {id} lost: {error}"));
+        }
+    }
+
+    fn write_raw_board(root: &Path, name: &str, bytes: &[u8]) {
+        let board_dir = root.join(BOARD_DIRECTORY);
+        fs::create_dir_all(&board_dir).expect("board directory");
+        fs::write(board_dir.join(name), bytes).expect("write raw board file");
+    }
+
+    fn valid_state_with_task(id: &str) -> BoardState {
+        let now = now_secs();
+        let mut state = BoardState::default();
+        state.tasks.insert(
+            id.to_string(),
+            Task {
+                id: id.to_string(),
+                title: format!("task {id}"),
+                brief: "recovery fixture".into(),
+                assignee: None,
+                state: TaskState::Backlog,
+                created_by: "orchestrator".into(),
+                evidence: Vec::new(),
+                created_at: now,
+                updated_at: now,
+                state_history: vec![StateHistoryEntry {
+                    state: TaskState::Backlog,
+                    changed_by: "orchestrator".into(),
+                    reason: Some("task created".into()),
+                    timestamp: now,
+                }],
+                blocked_reason: None,
+            },
+        );
+        state
+    }
+
+    fn write_state(root: &Path, name: &str, state: &BoardState) {
+        let bytes = serde_json::to_vec_pretty(state).expect("serialize fixture");
+        write_raw_board(root, name, &bytes);
+    }
+
+    #[test]
+    fn unsupported_schema_version_fails_closed_without_backup() {
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path();
+        let store = BoardStore::new(root);
+        write_state(
+            root,
+            BOARD_FILE,
+            &valid_state_with_task("V1").with_schema_version(2),
+        );
+        let error = store
+            .load()
+            .expect_err("unsupported version must be refused");
+        assert!(
+            format!("{error:#}").contains("unsupported schema version 2"),
+            "error must name the version problem: {error:#}"
+        );
+        assert!(
+            store
+                .add(
+                    "orchestrator",
+                    &permissions(&[CAP_ADD]),
+                    NewTask {
+                        id: "V2".into(),
+                        title: "t".into(),
+                        brief: "b".into(),
+                    },
+                )
+                .is_err(),
+            "a mutation must not overwrite state it cannot read"
+        );
+    }
+
+    #[test]
+    fn unsupported_schema_version_recovers_from_bounded_backup() {
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path();
+        let store = BoardStore::new(root);
+        write_state(
+            root,
+            BOARD_FILE,
+            &valid_state_with_task("OLD").with_schema_version(7),
+        );
+        write_state(root, BOARD_BACKUP_FILE, &valid_state_with_task("GOOD"));
+
+        let recovered = store.load().expect("backup must satisfy the load");
+        assert!(recovered.tasks.contains_key("GOOD"));
+        assert!(!recovered.tasks.contains_key("OLD"));
+        // The primary is restored, and the backup stays untouched.
+        assert_eq!(
+            BoardStore::new(root)
+                .load()
+                .expect("restored primary loads")
+                .tasks
+                .len(),
+            1
+        );
+        assert!(fs::read(root.join(BOARD_DIRECTORY).join(BOARD_FILE)).is_ok());
+        assert_eq!(
+            BoardStore::new(root)
+                .presentation()
+                .expect("presentation after restore"),
+            None
+        );
+    }
+
+    #[test]
+    fn malformed_primary_recovers_and_preserves_backup_until_next_write() {
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path();
+        let store = BoardStore::new(root);
+        write_raw_board(root, BOARD_FILE, b"{not json");
+        write_state(root, BOARD_BACKUP_FILE, &valid_state_with_task("KEEP"));
+
+        let recovered = store.load().expect("backup must satisfy the load");
+        assert_eq!(recovered.tasks.len(), 1);
+        let backup_bytes = fs::read(root.join(BOARD_DIRECTORY).join(BOARD_BACKUP_FILE))
+            .expect("backup must survive the restore");
+        let backup: BoardState = serde_json::from_slice(&backup_bytes).expect("backup parses");
+        assert!(backup.tasks.contains_key("KEEP"));
+    }
+
+    #[test]
+    fn malformed_primary_and_malformed_backup_fail_closed() {
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path();
+        let store = BoardStore::new(root);
+        write_raw_board(root, BOARD_FILE, b"{not json");
+        write_raw_board(root, BOARD_BACKUP_FILE, b"[]");
+        let error = store.load().expect_err("both copies are unusable");
+        assert!(
+            format!("{error:#}").contains("backup"),
+            "the failure must name the unusable pair: {error:#}"
+        );
+    }
+
+    #[test]
+    fn malformed_primary_without_backup_fails_closed() {
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path();
+        let store = BoardStore::new(root);
+        write_raw_board(root, BOARD_FILE, b"{broken");
+        assert!(
+            store.load().is_err(),
+            "a lone corrupt board must not read as empty"
+        );
+    }
+
+    #[test]
+    fn read_errors_are_not_papered_over_by_the_backup() {
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path();
+        let store = BoardStore::new(root);
+        let board_dir = root.join(BOARD_DIRECTORY);
+        fs::create_dir_all(&board_dir).expect("board directory");
+        // A directory where the primary file belongs makes `read` fail with an
+        // I/O error rather than "unusable content".
+        fs::create_dir(board_dir.join(BOARD_FILE)).expect("primary as directory");
+        write_state(root, BOARD_BACKUP_FILE, &valid_state_with_task("BACKUP"));
+        assert!(
+            store.load().is_err(),
+            "an I/O failure must not be answered from different data"
+        );
+    }
+
+    #[test]
+    fn recovered_unsupported_backup_is_refused() {
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path();
+        let store = BoardStore::new(root);
+        write_raw_board(root, BOARD_FILE, b"{broken");
+        write_state(
+            root,
+            BOARD_BACKUP_FILE,
+            &valid_state_with_task("FUTURE").with_schema_version(9),
+        );
+        let error = store
+            .load()
+            .expect_err("an unsupported backup is not a recovery source");
+        assert!(
+            format!("{error:#}").contains("unusable too"),
+            "error must reject the pair: {error:#}"
+        );
+    }
+
+    #[test]
+    fn writes_rotate_one_bounded_backup_generation() {
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path();
+        let store = BoardStore::new(root);
+        let add = permissions(&[CAP_ADD]);
+        store
+            .add(
+                "orchestrator",
+                &add,
+                NewTask {
+                    id: "ONE".into(),
+                    title: "one".into(),
+                    brief: "one".into(),
+                },
+            )
+            .expect("first add");
+        store
+            .add(
+                "orchestrator",
+                &add,
+                NewTask {
+                    id: "TWO".into(),
+                    title: "two".into(),
+                    brief: "two".into(),
+                },
+            )
+            .expect("second add");
+        let backup = fs::read(root.join(BOARD_DIRECTORY).join(BOARD_BACKUP_FILE))
+            .expect("backup exists after the second write");
+        let backup: BoardState = serde_json::from_slice(&backup).expect("backup parses");
+        assert!(backup.tasks.contains_key("ONE"));
+        assert!(
+            !backup.tasks.contains_key("TWO"),
+            "the backup is the previous generation, not the current one"
+        );
+        let backups = fs::read_dir(root.join(BOARD_DIRECTORY))
+            .expect("board directory")
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(BOARD_BACKUP_FILE)
+            })
+            .count();
+        assert_eq!(backups, 1, "recovery surface stays bounded to one file");
+    }
+
+    fn many_task_state(count: usize, title: &str) -> BoardState {
+        let mut state = BoardState::default();
+        for index in 0..count {
+            let id = format!("WPK-{index:04}");
+            let mut task_state = valid_state_with_task(&id);
+            let task = task_state.tasks.remove(&id).expect("task");
+            let task = Task {
+                title: format!("{title} {index}"),
+                state: match index % 6 {
+                    0 => TaskState::Backlog,
+                    1 => TaskState::Ready,
+                    2 => TaskState::InProgress,
+                    3 => TaskState::InReview,
+                    4 => TaskState::Done,
+                    _ => TaskState::Blocked,
+                },
+                blocked_reason: (index % 6 == 5).then(|| "waiting on upstream".to_string()),
+                ..task
+            };
+            state.tasks.insert(id, task);
+        }
+        state
+    }
+
+    #[test]
+    fn bounded_render_keeps_the_limit_and_discloses_withheld_rows() {
+        let state = many_task_state(400, "stress task");
+        let full = render_board(&state);
+        assert!(full.chars().count() > 2000, "fixture must exceed the cap");
+        let bounded = render_board_with_limit(&state, 2000);
+        assert!(
+            bounded.chars().count() <= 2000,
+            "bounded board is {} chars",
+            bounded.chars().count()
+        );
+        assert!(bounded.contains("more tasks not shown"), "{bounded}");
+        // Every rendered task row is a complete row from the full render: no
+        // row was cut in half.
+        for line in bounded.lines().filter(|line| line.starts_with("• `")) {
+            assert!(
+                full.contains(line),
+                "bounded render invented a partial row: {line}"
+            );
+        }
+        // The disclosure count matches the rows actually withheld.
+        let shown = bounded
+            .lines()
+            .filter(|line| line.starts_with("• `"))
+            .count();
+        let omitted: usize = bounded
+            .lines()
+            .find_map(|line| {
+                line.strip_prefix("_+")
+                    .and_then(|rest| rest.split(' ').next())
+            })
+            .expect("footer count")
+            .parse()
+            .expect("numeric footer count");
+        assert_eq!(
+            shown + omitted,
+            400,
+            "
+{bounded}"
+        );
+    }
+
+    #[test]
+    fn bounded_render_is_exact_at_the_cap_and_unchanged_below_it() {
+        let state = many_task_state(6, "small task");
+        let full = render_board(&state);
+        let exact = render_board_with_limit(&state, full.chars().count());
+        assert_eq!(exact, full, "a board that fits must render identically");
+        let one_short = full.chars().count() - 1;
+        let bounded = render_board_with_limit(&state, one_short);
+        assert!(
+            bounded.chars().count() <= one_short,
+            "a board one char over must shrink"
+        );
+        assert!(bounded.contains("more tasks not shown"));
+    }
+
+    #[test]
+    fn bounded_render_never_splits_a_multibyte_row() {
+        let mut state = BoardState::default();
+        for index in 0..80 {
+            let id = format!("Ü-{index:03}");
+            let mut task_state = valid_state_with_task(&id);
+            let task = task_state.tasks.remove(&id).expect("task");
+            state.tasks.insert(
+                id,
+                Task {
+                    title: "naïve façade — 設計 ラベル".repeat(3),
+                    ..task
+                },
+            );
+        }
+        let bounded = render_board_with_limit(&state, 2000);
+        assert!(bounded.chars().count() <= 2000);
+        // A row cut mid-codepoint could not be a whole line of the full render.
+        let full = render_board(&state);
+        for line in bounded.lines().filter(|line| line.starts_with("• `")) {
+            assert!(full.contains(line), "multibyte row was split: {line}");
+        }
+    }
+
+    #[test]
+    fn bounded_render_honours_a_cap_below_one_row() {
+        let state = many_task_state(3, "tiny cap");
+        let bounded = render_board_with_limit(&state, 10);
+        assert_eq!(bounded.chars().count(), 10);
+        assert_eq!(bounded, "**Vonix Ka");
     }
 }

@@ -158,9 +158,10 @@ unavailable, not that the requirement is satisfied.
 | WP3 | Mode presets enforce provider/model, runtime, tools, paths, approvals; starter profiles wire existing skills/cron/MCP/memory/identity | starter config, existing policy/runtime sources, local config/policy tests | PASS locally; provider completion BLOCKED |
 | WP4 | Disposable orchestrator -> builder -> reviewer harness with commit/test/read-only evidence | `tests/system/vonix_agent_team_harness.rs` | PASS locally; board trial included |
 | WP4 | Setup/secret/profile/thread/mode/limitations documentation and safe starter files | `docs/book/src/contributing/vonix-agent-team.md`, `examples/vonix-agent-team/` | PASS locally |
-| WPK | Persistent six-column board, fields/history, permissioned transitions, CLI/Discord routes | `crates/zeroclaw-channels/src/kanban.rs`, `src/main.rs`, `crates/zeroclaw-channels/src/orchestrator/mod.rs` | PASS locally — 5 focused tests and 2070-test channel lib suite green; CLI check green |
-| WPK | Board-driven fixture trial with real commit/tree/test evidence and negative evidence control | `tests/system/vonix_agent_team_harness.rs` | IMPLEMENTED; execution depends on local Cargo cache availability |
-| WPK | One editable Discord board message and concise state notes | Channel trait/Discord adapter/orchestrator path; no live token | OFFLINE integration implemented; live proof BLOCKED |
+| WPK | Persistent six-column board, fields/history, permissioned transitions, CLI/Discord routes | `crates/zeroclaw-channels/src/kanban.rs`, `src/task_cli.rs`, `crates/zeroclaw-channels/src/orchestrator/mod.rs` | PASS locally — focused tests include cross-thread and cross-process concurrency, schema/recovery matrix, and route dispatch; channel lib suite green; CLI check green |
+| WPK | Cross-process serialization, schema validation, bounded backup recovery | `crates/zeroclaw-channels/src/kanban.rs` | PASS locally — advisory file lock + process gate, unique staging, one bounded backup, fail-closed pair |
+| WPK | Board-driven fixture trial with real commit/tree/test evidence and negative evidence control | `tests/system/vonix_agent_team_harness.rs` | PASS locally — runs the production CLI handler and the reserved `/task` grammar |
+| WPK | One editable Discord board message and concise state notes | Channel trait/Discord adapter/orchestrator path; no live token | OFFLINE route-level integration and limit handling tested; live proof BLOCKED |
 | WP5 | Full integrated team proof and review | local report plus Sol review record | READY FOR SOL REVIEW; live/external claims BLOCKED |
 
 ## Local source map

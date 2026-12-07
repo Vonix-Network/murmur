@@ -6021,6 +6021,12 @@ async fn handle_runtime_command_for_delivery(
     true
 }
 
+/// Hard cap for the single editable board message. Discord rejects content
+/// beyond 2000 characters, so the renderer fits the board into that envelope
+/// and discloses any row it withheld. Defined here (not in the Discord adapter)
+/// because this is the caller that owns the one-message contract.
+const KANBAN_BOARD_MESSAGE_LIMIT: usize = 2000;
+
 async fn handle_kanban_command_for_delivery(
     ctx: &ChannelRuntimeContext,
     msg: &zeroclaw_api::channel::ChannelMessage,
@@ -6214,7 +6220,7 @@ async fn refresh_kanban_presentation(
         {
             return;
         }
-        let text = match store.render() {
+        let text = match store.render_with_limit(KANBAN_BOARD_MESSAGE_LIMIT) {
             Ok(text) => text,
             Err(error) => {
                 log_kanban_presentation_error(ctx, error, "Kanban board render failed");
@@ -6238,7 +6244,7 @@ async fn refresh_kanban_presentation(
         return;
     }
 
-    let text = match store.render() {
+    let text = match store.render_with_limit(KANBAN_BOARD_MESSAGE_LIMIT) {
         Ok(text) => text,
         Err(error) => {
             log_kanban_presentation_error(ctx, error, "Kanban board render failed");
@@ -23542,7 +23548,7 @@ temperature = 0.3
     /// Build a minimal `ChannelRuntimeContext` suitable only for identity
     /// checks (`Arc::ptr_eq`). Every dependency is a no-op default — these
     /// ctxs aren't usable for actually running the dispatch loop.
-    fn router_test_ctx() -> Arc<ChannelRuntimeContext> {
+    pub(super) fn router_test_ctx() -> Arc<ChannelRuntimeContext> {
         Arc::new(ChannelRuntimeContext {
             channels_by_name: Arc::new(HashMap::new()),
             model_provider: Arc::new(DummyModelProvider),
@@ -26476,6 +26482,82 @@ api_key = "anthropic-key"
                 approval_started: tokio::sync::Notify::new(),
                 approval_release: tokio::sync::Notify::new(),
             }
+        }
+    }
+
+    /// Records the editable-message seam exactly as the production handler
+    /// drives it. The live Discord adapter is unavailable offline; this double
+    /// captures the production method path (`send_editable` once, then
+    /// `update_editable` for later accepted mutations), the exact body sent
+    /// (so limit handling is observable), and the recipient/thread scope the
+    /// handler derived — none of which a BoardStore-only test can reach.
+    #[derive(Default)]
+    pub(super) struct EditableRecordingChannel {
+        pub(super) sent: tokio::sync::Mutex<Vec<SendMessage>>,
+        pub(super) editable_creates: tokio::sync::Mutex<Vec<SendMessage>>,
+        pub(super) editable_updates: tokio::sync::Mutex<Vec<(String, String, String)>>,
+        editable_creates_fail: bool,
+    }
+
+    impl EditableRecordingChannel {
+        pub(super) fn failing_creates() -> Self {
+            Self {
+                editable_creates_fail: true,
+                ..Self::default()
+            }
+        }
+    }
+
+    impl ::zeroclaw_api::attribution::Attributable for EditableRecordingChannel {
+        fn role(&self) -> ::zeroclaw_api::attribution::Role {
+            ::zeroclaw_api::attribution::Role::Channel(
+                ::zeroclaw_api::attribution::ChannelKind::Discord,
+            )
+        }
+        fn alias(&self) -> &str {
+            "orchestrator"
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl Channel for EditableRecordingChannel {
+        fn name(&self) -> &str {
+            "discord"
+        }
+
+        async fn send(&self, message: &SendMessage) -> anyhow::Result<()> {
+            self.sent.lock().await.push(message.clone());
+            Ok(())
+        }
+
+        async fn send_editable(&self, message: &SendMessage) -> anyhow::Result<Option<String>> {
+            if self.editable_creates_fail {
+                anyhow::bail!("synthetic editable create failure");
+            }
+            let mut creates = self.editable_creates.lock().await;
+            creates.push(message.clone());
+            Ok(Some(format!("editable-{}", creates.len())))
+        }
+
+        async fn update_editable(
+            &self,
+            recipient: &str,
+            message_id: &str,
+            text: &str,
+        ) -> anyhow::Result<()> {
+            self.editable_updates.lock().await.push((
+                recipient.to_string(),
+                message_id.to_string(),
+                text.to_string(),
+            ));
+            Ok(())
+        }
+
+        async fn listen(
+            &self,
+            _tx: tokio::sync::mpsc::Sender<zeroclaw_api::channel::ChannelMessage>,
+        ) -> anyhow::Result<()> {
+            Ok(())
         }
     }
 
@@ -59574,5 +59656,412 @@ mod channel_purpose_tests {
     #[test]
     fn prompt_without_a_section_reports_none() {
         assert_eq!(rendered_channel_purpose("BASE PROMPT"), None);
+    }
+}
+
+/// Route-level coverage for the reserved Discord `/task` ingress.
+///
+/// These drive the production `handle_runtime_command_for_delivery` dispatch
+/// (the interception point reached from `process_channel_message_body`) with a
+/// non-live editable-channel double. Live Discord Gateway/thread behavior is
+/// unavailable offline and is deliberately not claimed.
+#[cfg(test)]
+mod kanban_route_tests {
+    use super::*;
+    use crate::orchestrator::tests::{EditableRecordingChannel, router_test_ctx};
+    use tempfile::TempDir;
+
+    // These drive `handle_runtime_command_for_delivery`, the production
+    // interception point reached from `process_channel_message_body`, with the
+    // editable-message double standing in for the live Discord adapter. Live
+    // Gateway/thread behavior is unavailable offline and is not claimed.
+
+    fn kanban_route_ctx(
+        data_dir: &std::path::Path,
+        alias: &str,
+        capabilities: &[&str],
+    ) -> Arc<ChannelRuntimeContext> {
+        let mut config = zeroclaw_config::schema::Config {
+            data_dir: data_dir.to_path_buf(),
+            ..zeroclaw_config::schema::Config::default()
+        };
+        config.agents.insert(
+            alias.to_string(),
+            zeroclaw_config::schema::AliasedAgentConfig {
+                risk_profile: format!("{alias}-risk").into(),
+                ..zeroclaw_config::schema::AliasedAgentConfig::default()
+            },
+        );
+        config.risk_profiles.insert(
+            format!("{alias}-risk"),
+            zeroclaw_config::schema::RiskProfileConfig {
+                allowed_tools: capabilities.iter().map(|cap| (*cap).to_string()).collect(),
+                ..zeroclaw_config::schema::RiskProfileConfig::default()
+            },
+        );
+        let mut ctx = (*router_test_ctx()).clone();
+        ctx.agent_alias = Arc::new(alias.to_string());
+        ctx.live_config = zeroclaw_config::live::LiveConfig::new(config.clone()).handle();
+        ctx.prompt_config = Arc::new(config);
+        Arc::new(ctx)
+    }
+
+    fn kanban_route_message(content: &str, thread: &str) -> ChannelMessage {
+        ChannelMessage {
+            id: "discord_msg_1".into(),
+            sender: "user-1".into(),
+            reply_target: "channel-100".into(),
+            content: content.into(),
+            channel: "discord".into(),
+            channel_alias: Some("orchestrator".into()),
+            timestamp: 1,
+            thread_ts: Some(thread.into()),
+            ..Default::default()
+        }
+    }
+
+    /// The starter orchestrator profile's board capabilities, verbatim.
+    const ORCHESTRATOR_CAPS: &[&str] = &[
+        crate::kanban::CAP_LIST,
+        crate::kanban::CAP_LIST_ALL,
+        crate::kanban::CAP_ADD,
+        crate::kanban::CAP_READY,
+        crate::kanban::CAP_CHECKOFF,
+        crate::kanban::CAP_BLOCK,
+        crate::kanban::CAP_UNBLOCK,
+        crate::kanban::CAP_PRESENT,
+    ];
+
+    #[tokio::test]
+    async fn task_route_intercepts_before_the_model_and_mutates_the_board() {
+        let dir = TempDir::new().unwrap();
+        let ctx = kanban_route_ctx(dir.path(), "orchestrator", ORCHESTRATOR_CAPS);
+        let channel = Arc::new(EditableRecordingChannel::default());
+        let target: Arc<dyn Channel> = channel.clone();
+        let msg = kanban_route_message(
+            "/task add WPK-ROUTE-1 --title \"Route trial\" --brief \"production dispatch\"",
+            "thread-1",
+        );
+
+        assert!(
+            handle_runtime_command_for_delivery(&ctx, &msg, Some(&target), &msg.id).await,
+            "a /task message must be intercepted, not sent to the model"
+        );
+
+        let state = crate::kanban::BoardStore::new(dir.path())
+            .load()
+            .expect("board");
+        let task = state.tasks.get("WPK-ROUTE-1").expect("task via route");
+        assert_eq!(task.created_by, "orchestrator");
+        assert_eq!(task.state, crate::kanban::TaskState::Backlog);
+
+        let replies = channel.sent.lock().await;
+        assert_eq!(replies.len(), 1, "one command reply");
+        assert!(
+            replies[0].content.contains("WPK-ROUTE-1"),
+            "reply must report the task: {}",
+            replies[0].content
+        );
+        assert_eq!(replies[0].thread_ts.as_deref(), Some("thread-1"));
+        drop(replies);
+
+        // The Orchestrator profile is authorized to present, so the accepted
+        // mutation binds exactly one editable board message in this thread.
+        let creates = channel.editable_creates.lock().await;
+        assert_eq!(creates.len(), 1, "one durable board message");
+        assert_eq!(creates[0].recipient, "channel-100");
+        assert_eq!(creates[0].thread_ts.as_deref(), Some("thread-1"));
+        assert!(
+            creates[0].content.contains("WPK-ROUTE-1"),
+            "board body must show the new task: {}",
+            creates[0].content
+        );
+        drop(creates);
+        let bound = crate::kanban::BoardStore::new(dir.path())
+            .presentation()
+            .expect("presentation")
+            .expect("bound presentation");
+        assert_eq!(bound.message_id, "editable-1");
+        assert_eq!(bound.thread_id, "thread-1");
+        assert_eq!(bound.recipient, "channel-100");
+    }
+
+    #[tokio::test]
+    async fn later_task_mutations_update_the_same_editable_message() {
+        let dir = TempDir::new().unwrap();
+        let ctx = kanban_route_ctx(dir.path(), "orchestrator", ORCHESTRATOR_CAPS);
+        let channel = Arc::new(EditableRecordingChannel::default());
+        let target: Arc<dyn Channel> = channel.clone();
+        let store = crate::kanban::BoardStore::new(dir.path());
+        let add = crate::kanban::BoardPermissions::from_capabilities(
+            ORCHESTRATOR_CAPS.iter().map(|cap| (*cap).to_string()),
+        );
+        store
+            .add(
+                "orchestrator",
+                &add,
+                crate::kanban::NewTask {
+                    id: "WPK-ROUTE-2".into(),
+                    title: "Bound message".into(),
+                    brief: "update in place".into(),
+                },
+            )
+            .expect("seed task");
+
+        for command in [
+            "/task state WPK-ROUTE-2 ready",
+            "/task state WPK-ROUTE-2 block --reason waiting-on-upstream",
+            "/task state WPK-ROUTE-2 unblock --reason cleared",
+        ] {
+            let msg = kanban_route_message(command, "thread-2");
+            assert!(
+                handle_runtime_command_for_delivery(&ctx, &msg, Some(&target), &msg.id).await,
+                "{command} must be intercepted"
+            );
+            // Interleave a message from another thread between mutations: the
+            // bound message must keep belonging to thread-2 only.
+            let mut other = kanban_route_message("/task list", "thread-elsewhere");
+            other.id = format!("other-{}", msg.id);
+            assert!(
+                handle_runtime_command_for_delivery(&ctx, &other, Some(&target), &other.id).await
+            );
+        }
+
+        let creates = channel.editable_creates.lock().await;
+        assert_eq!(
+            creates.len(),
+            1,
+            "exactly one board message ever created, for the first thread"
+        );
+        assert_eq!(creates[0].thread_ts.as_deref(), Some("thread-2"));
+        assert_eq!(
+            board_column_of(&creates[0].content, "WPK-ROUTE-2"),
+            "Ready",
+            "the created body reflects the transition that created it"
+        );
+        drop(creates);
+        let updates = channel.editable_updates.lock().await;
+        assert_eq!(
+            updates.len(),
+            2,
+            "each later accepted mutation refreshes the bound board once"
+        );
+        for (recipient, message_id, _) in updates.iter() {
+            assert_eq!(recipient, "channel-100");
+            assert_eq!(message_id, "editable-1", "updates target the bound message");
+        }
+        let states: Vec<String> = updates
+            .iter()
+            .map(|(_, _, text)| board_column_of(text, "WPK-ROUTE-2"))
+            .collect();
+        assert_eq!(
+            states,
+            vec!["Blocked", "Ready"],
+            "each board body must track the accepted transition"
+        );
+    }
+
+    /// Which column heading the `task_id` row sits under in a rendered board.
+    fn board_column_of(text: &str, task_id: &str) -> String {
+        let mut column = String::new();
+        for line in text.lines() {
+            if let Some(heading) = line
+                .strip_prefix("**")
+                .and_then(|rest| rest.strip_suffix("**"))
+                && !heading.starts_with("Vonix")
+            {
+                column = heading.to_string();
+            } else if line.contains(task_id) {
+                return column;
+            }
+        }
+        panic!("task {task_id} not rendered under any column in: {text}");
+    }
+
+    #[tokio::test]
+    async fn task_route_refuses_a_profile_without_the_capability() {
+        let dir = TempDir::new().unwrap();
+        let ctx = kanban_route_ctx(
+            dir.path(),
+            "builder",
+            &[crate::kanban::CAP_LIST, crate::kanban::CAP_CLAIM],
+        );
+        let channel = Arc::new(EditableRecordingChannel::default());
+        let target: Arc<dyn Channel> = channel.clone();
+        let msg = kanban_route_message(
+            "/task add WPK-DENIED --title \"nope\" --brief \"nope\"",
+            "thread-3",
+        );
+
+        assert!(handle_runtime_command_for_delivery(&ctx, &msg, Some(&target), &msg.id).await);
+        assert!(
+            crate::kanban::BoardStore::new(dir.path())
+                .load()
+                .expect("board")
+                .tasks
+                .is_empty(),
+            "refused verb must not mutate the board"
+        );
+        let replies = channel.sent.lock().await;
+        assert_eq!(replies.len(), 1);
+        assert!(
+            replies[0].content.contains("not authorized"),
+            "refusal must name the missing capability: {}",
+            replies[0].content
+        );
+        assert!(
+            channel.editable_creates.lock().await.is_empty(),
+            "a refused command must not create a board message"
+        );
+    }
+
+    #[tokio::test]
+    async fn task_route_binds_the_board_to_its_own_thread_only() {
+        let dir = TempDir::new().unwrap();
+        let ctx = kanban_route_ctx(dir.path(), "orchestrator", ORCHESTRATOR_CAPS);
+        let channel = Arc::new(EditableRecordingChannel::default());
+        let target: Arc<dyn Channel> = channel.clone();
+
+        let first = kanban_route_message(
+            "/task add WPK-THREAD-A --title \"a\" --brief \"a\"",
+            "thread-a",
+        );
+        assert!(handle_runtime_command_for_delivery(&ctx, &first, Some(&target), &first.id).await);
+
+        // A second thread sees the same board data but must not adopt, retarget,
+        // or duplicate the bound message.
+        let mut second = kanban_route_message("/task list", "thread-b");
+        second.id = "discord_msg_2".into();
+        assert!(
+            handle_runtime_command_for_delivery(&ctx, &second, Some(&target), &second.id).await
+        );
+
+        let creates = channel.editable_creates.lock().await;
+        assert_eq!(
+            creates.len(),
+            1,
+            "a different thread must not bind a second board message"
+        );
+        assert_eq!(creates[0].thread_ts.as_deref(), Some("thread-a"));
+        drop(creates);
+        assert!(
+            channel.editable_updates.lock().await.is_empty(),
+            "a different thread must not edit the bound message"
+        );
+
+        let replies = channel.sent.lock().await;
+        assert_eq!(
+            replies.len(),
+            2,
+            "each command is answered in its own thread"
+        );
+        assert_eq!(replies[1].thread_ts.as_deref(), Some("thread-b"));
+        // `/task list` is not a mutation, so it never refreshes the board.
+        assert!(replies[1].content.contains("WPK-THREAD-A"));
+    }
+
+    #[tokio::test]
+    async fn task_route_board_message_stays_inside_the_transport_limit() {
+        let dir = TempDir::new().unwrap();
+        let ctx = kanban_route_ctx(dir.path(), "orchestrator", ORCHESTRATOR_CAPS);
+        let channel = Arc::new(EditableRecordingChannel::default());
+        let target: Arc<dyn Channel> = channel.clone();
+        let store = crate::kanban::BoardStore::new(dir.path());
+        let add = crate::kanban::BoardPermissions::from_capabilities(
+            ORCHESTRATOR_CAPS.iter().map(|cap| (*cap).to_string()),
+        );
+        for index in 0..250 {
+            store
+                .add(
+                    "orchestrator",
+                    &add,
+                    crate::kanban::NewTask {
+                        id: format!("WPK-BIG-{index:03}"),
+                        title: "a deliberately long board title to grow the message".into(),
+                        brief: "limit coverage".into(),
+                    },
+                )
+                .expect("seed big board");
+        }
+
+        let msg = kanban_route_message("/task state WPK-BIG-000 ready", "thread-limit");
+        assert!(handle_runtime_command_for_delivery(&ctx, &msg, Some(&target), &msg.id).await);
+
+        let creates = channel.editable_creates.lock().await;
+        assert_eq!(creates.len(), 1);
+        let body = &creates[0].content;
+        assert!(
+            body.chars().count() <= 2000,
+            "board body is {} characters, over the 2000 limit",
+            body.chars().count()
+        );
+        assert!(
+            body.contains("more tasks not shown"),
+            "an over-limit board must disclose withheld rows: {body}"
+        );
+        // Every rendered row is a whole row of the unlimited render: a
+        // truncated body would have a prefix-only final line instead.
+        let full =
+            crate::kanban::render_board(&store.load().expect("board for the unlimited render"));
+        for line in body.lines().filter(|line| line.starts_with("• `")) {
+            assert!(full.contains(line), "route body split a row: {line}");
+        }
+    }
+
+    #[tokio::test]
+    async fn task_route_reserves_slash_task_without_a_delivery_channel() {
+        let dir = TempDir::new().unwrap();
+        let ctx = kanban_route_ctx(dir.path(), "orchestrator", ORCHESTRATOR_CAPS);
+        let msg = kanban_route_message("/task add WPK-NOCHAN --title \"t\" --brief \"b\"", "t1");
+        assert!(
+            handle_runtime_command_for_delivery(&ctx, &msg, None, &msg.id).await,
+            "a reserved /task message must never fall through to the model"
+        );
+        assert!(
+            crate::kanban::BoardStore::new(dir.path())
+                .load()
+                .expect("board")
+                .tasks
+                .is_empty(),
+            "the handler requires a delivery channel before mutating, so a routed \
+             command with no channel target stays side-effect free"
+        );
+        // An ordinary message is not intercepted, with or without a channel.
+        let chat = kanban_route_message("hello there", "t1");
+        assert!(
+            !handle_kanban_command_for_delivery(&ctx, &chat, None).await,
+            "non-/task content must stay with the normal turn path"
+        );
+    }
+
+    #[tokio::test]
+    async fn task_route_survives_an_editable_create_failure() {
+        let dir = TempDir::new().unwrap();
+        let ctx = kanban_route_ctx(dir.path(), "orchestrator", ORCHESTRATOR_CAPS);
+        let channel = Arc::new(EditableRecordingChannel::failing_creates());
+        let target: Arc<dyn Channel> = channel.clone();
+        let msg = kanban_route_message(
+            "/task add WPK-CREATE-FAIL --title \"t\" --brief \"b\"",
+            "thread-fail",
+        );
+        assert!(handle_runtime_command_for_delivery(&ctx, &msg, Some(&target), &msg.id).await);
+
+        let store = crate::kanban::BoardStore::new(dir.path());
+        assert_eq!(
+            store.load().expect("board").tasks.len(),
+            1,
+            "the accepted mutation must not be rolled back by a delivery failure"
+        );
+        assert_eq!(
+            store.presentation().expect("presentation"),
+            None,
+            "a failed create must not bind a presentation id"
+        );
+        let replies = channel.sent.lock().await;
+        assert!(
+            replies[0].content.contains("WPK-CREATE-FAIL"),
+            "the command reply still reports the accepted mutation: {}",
+            replies[0].content
+        );
     }
 }

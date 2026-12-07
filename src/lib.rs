@@ -81,6 +81,11 @@ pub mod routines;
 pub(crate) mod security;
 #[cfg(feature = "agent-runtime")]
 pub mod sop;
+/// Production CLI dispatch for `zeroclaw task --profile <alias> ...`. Library
+/// placement lets tests and the WP4 harness drive the same handler the binary
+/// runs, without a process boundary or a test-only copy.
+#[cfg(feature = "agent-runtime")]
+pub mod task_cli;
 #[cfg(feature = "agent-runtime")]
 pub mod tools;
 #[cfg(feature = "agent-runtime")]

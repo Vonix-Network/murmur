@@ -6,12 +6,27 @@
   `<data-dir>/vonix/kanban.json` with six states, evidence/history records,
   enforced worker/reviewer transitions, CLI routes, and reserved Discord
   `/task` routes.
+- Board read-modify-write mutations now serialize across threads and processes
+  through a sibling advisory file lock plus a process-wide gate, stage through
+  unique temporary files, and retain exactly one bounded backup generation, so
+  concurrent CLI/Discord callers cannot lose sibling tasks, transitions, or
+  history.
+- Added schema-version validation and a bounded backup/recovery path: an
+  unusable primary falls back only to a backup that passes the same validation,
+  and a bad pair fails closed instead of reading as an empty board.
 - Added the single editable Discord board-message integration through the
-  existing channel adapter, with offline persistence proof and explicit live
-  Discord blockers.
-- Extended the WP4 disposable fixture trial with a real board progression,
-  commit/tree/test evidence, refusal of completion without evidence, and
-  different-profile checkoff.
+  existing channel adapter. The board renderer fits the 2000-character message
+  limit by withholding whole trailing rows behind an explicit "N more tasks not
+  shown" footer rather than truncating; the adapter applies the same
+  character-count limit to initial send and later edits and refuses oversized
+  content instead of truncating it.
+- Moved the `zeroclaw task` verb dispatch into `zeroclaw::task_cli` so tests and
+  the WP4 harness drive the exact production CLI handler.
+- Extended the WP4 disposable fixture trial to run the CLI handler and the
+  reserved `/task` command grammar, plus route-level orchestrator tests that
+  drive production dispatch against an editable-channel double recording the
+  `send_editable`/`update_editable` bodies and thread scope. Live Discord
+  remains blocked and unclaimed.
 
 ## Vonix Agent Team candidate (WP1-WP4)
 

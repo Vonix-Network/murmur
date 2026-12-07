@@ -99,6 +99,23 @@ title, brief, assignee, state, creator, evidence records, timestamps, blocked
 reason, and state history. The states are `Backlog`, `Ready`, `In Progress`,
 `In Review`, `Done`, and `Blocked`.
 
+The file is read and written under a sibling `kanban.lock` advisory file lock
+(plus a process-wide gate), so concurrent CLI and Discord mutations across
+threads and processes serialize instead of overwriting sibling tasks,
+transitions, or history. Each write stages to a unique temporary file and
+renames it into place, so a reader never observes a partial board. The previous
+committed generation is retained as exactly one bounded backup,
+`kanban.json.bak`; validation of both copies is described below.
+
+The store refuses a board whose `schema_version` is not the version this build
+writes. If the primary file is malformed, has an unsupported version, or fails
+structural validation, the load falls back to the single backup, which must
+pass the same validation; the recovered state is written back over the primary.
+If the primary and the backup are both unusable — or the primary cannot be read
+at all, as opposed to being unusable content — the operation fails closed and
+never silently continues with an empty board. Recovery restores previously
+accepted bytes only; it never invents tasks, grants, or a presentation binding.
+
 Board permissions resolve from the selected agent's existing risk profile
 `allowed_tools` list. The starter config names the capabilities explicitly:
 `kanban.task.list`, `kanban.task.add`, `kanban.task.ready`,
@@ -128,9 +145,18 @@ refusal and is not sent to the model as a prompt.
 An Orchestrator profile with `kanban.task.present` can create one editable
 board message in its bound Discord thread. Later accepted mutations update
 that same message through the channel adapter; concise acting-profile notes
-are sent as normal threaded replies. The implementation has offline adapter
-and persistence proof, but this candidate has no Discord token or live
-Gateway proof, so live message editing remains **BLOCKED**.
+are sent as normal threaded replies.
+
+The board text is rendered to fit the transport's 2000-character message
+limit. Rather than truncating, the renderer keeps the leading rows that fit and
+appends `_+N more tasks not shown; run /task list._`, so a large board stays
+inside one message, keeps every rendered row whole (no split character or
+partial task line), and states how many rows it withheld. The Discord adapter
+applies the same character-count limit to both the initial send and later edits
+and refuses oversized content instead of cutting it. The implementation has
+offline adapter, route, and persistence proof, but this candidate has no
+Discord token or live Gateway proof, so live message editing remains
+**BLOCKED**.
 
 ## Offline harness
 
@@ -140,12 +166,23 @@ Run the deterministic disposable fixture harness with:
 cargo test --test test_system system::vonix_agent_team_harness -- --nocapture
 ```
 
-It creates a temporary Git/Cargo repository, creates a real runtime board task,
-moves it through Backlog -> Ready -> In Progress, refuses completion without
-evidence, applies a builder change, runs the fixture tests, records the real
-commit/tree/test payload, moves the task through In Review to Done by a
+It creates a temporary Git/Cargo repository, creates the board task through
+`zeroclaw::task_cli::handle_task_command` (the handler the `zeroclaw task`
+binary dispatches, not a test-only copy), promotes it through Ready, expresses
+the builder and reviewer verbs as the `/task` command text the Discord ingress
+reserves and parses with `kanban::parse_discord_command`, refuses completion
+without evidence, applies a builder change, runs the fixture tests, records the
+real commit/tree/test payload, moves the task through In Review to Done by a
 different reviewer profile, and performs a reviewer read without changing the
-fixture. No live provider or Discord request is made.
+fixture. No live provider or Discord request is made, and live Gateway
+behavior is not claimed.
+
+The in-crate route tests in
+`crates/zeroclaw-channels/src/orchestrator/mod.rs` additionally drive
+`handle_runtime_command_for_delivery` against an editable-channel double that
+records the production `send_editable`/`update_editable` calls, their bodies,
+and the recipient/thread scope. They are the offline stand-in for a live
+Discord thread; they are not live evidence.
 
 When workspace test dependencies are unavailable offline, the same proof can
 be run without the workspace test graph:

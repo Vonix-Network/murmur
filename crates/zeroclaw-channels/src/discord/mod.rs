@@ -1229,6 +1229,29 @@ fn channel_passes_filter(
     false
 }
 
+/// Fit text to Discord's per-message character limit for the one editable
+/// message a caller retains the id of.
+///
+/// Both the create and the update path consult this one helper, so they cannot
+/// disagree about what fits. Oversized text is **refused**, never truncated:
+/// this adapter has no continuation channel for a single bound message (it
+/// cannot answer with "part 2" edits), and silently dropping the tail is the
+/// exact failure this guard exists to prevent. Callers that own the content —
+/// e.g. the Kanban board renderer — must bound it and disclose what they
+/// withheld. The count is characters, not bytes, matching Discord's own
+/// accounting, so a message of 2000 emoji is accepted rather than refused for
+/// its byte size.
+fn fit_editable_content(text: &str) -> anyhow::Result<&str> {
+    let chars = text.chars().count();
+    if chars > DISCORD_MAX_MESSAGE_LENGTH {
+        anyhow::bail!(
+            "editable Discord message would be {chars} characters, over the \
+             {DISCORD_MAX_MESSAGE_LENGTH}-character limit; refusing to truncate content"
+        );
+    }
+    Ok(text)
+}
+
 /// Resolve the recipient a Discord send targets. A non-empty per-message
 /// recipient is authoritative; when it is empty (e.g. an escalation alert that
 /// carries no per-message target), fall back to the channel's first configured
@@ -2115,9 +2138,10 @@ impl Channel for DiscordChannel {
             anyhow::bail!("discord editable message has no recipient");
         };
         let content = crate::util::strip_tool_call_tags(&message.content);
+        let content = fit_editable_content(&content)?;
         let client = self.http_client();
         let message_id =
-            send_discord_message_json(&client, &self.bot_token, recipient, &content).await?;
+            send_discord_message_json(&client, &self.bot_token, recipient, content).await?;
         Ok(Some(message_id))
     }
 
@@ -2130,19 +2154,7 @@ impl Channel for DiscordChannel {
         if parse_discord_interaction_target(recipient).is_some() {
             return Ok(());
         }
-        let display_text = if text.len() > DISCORD_MAX_MESSAGE_LENGTH {
-            let mut end = 0;
-            for (idx, ch) in text.char_indices() {
-                let next = idx + ch.len_utf8();
-                if next > DISCORD_MAX_MESSAGE_LENGTH {
-                    break;
-                }
-                end = next;
-            }
-            &text[..end]
-        } else {
-            text
-        };
+        let display_text = fit_editable_content(text)?;
         let client = self.http_client();
         edit_discord_message(
             &client,
@@ -4479,6 +4491,52 @@ impl Channel for DiscordChannel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn editable_content_at_the_limit_is_accepted_unchanged() {
+        let at_limit = "a".repeat(DISCORD_MAX_MESSAGE_LENGTH);
+        assert_eq!(
+            fit_editable_content(&at_limit).expect("exactly at the limit"),
+            at_limit
+        );
+        // Multi-byte glyphs count as characters, not bytes: a message that is
+        // under the limit in characters must not be refused for its byte size.
+        let emoji = "🎉".repeat(DISCORD_MAX_MESSAGE_LENGTH);
+        assert!(emoji.len() > DISCORD_MAX_MESSAGE_LENGTH);
+        assert_eq!(
+            fit_editable_content(&emoji).expect("2000 characters is the contract"),
+            emoji
+        );
+        assert!(fit_editable_content("").expect("empty content").is_empty());
+    }
+
+    #[test]
+    fn editable_content_over_the_limit_is_refused_not_truncated() {
+        let over = "b".repeat(DISCORD_MAX_MESSAGE_LENGTH + 1);
+        let error = fit_editable_content(&over).expect_err("one over the limit must refuse");
+        let message = error.to_string();
+        assert!(
+            message.contains("over the 2000-character limit"),
+            "error must explain the limit: {message}"
+        );
+        assert!(
+            message.contains("refusing to truncate"),
+            "refusal must be explicit, so nobody re-adds a silent cut: {message}"
+        );
+
+        // A UTF-8 boundary that only fits when bytes are miscounted.
+        let mut mixed = "é".repeat(DISCORD_MAX_MESSAGE_LENGTH);
+        mixed.push('x');
+        assert!(fit_editable_content(&mixed).is_err());
+
+        // The create and update paths share this guard, so a caller cannot get
+        // different behavior from the two halves of one message's lifecycle.
+        let mut long_board = String::from("**Vonix Kanban**\n");
+        for index in 0..200 {
+            long_board.push_str(&format!("• `WPK-{index}` task — builder\n"));
+        }
+        assert!(fit_editable_content(&long_board).is_err());
+    }
 
     #[test]
     fn bound_thread_bypasses_mention_only_admission() {

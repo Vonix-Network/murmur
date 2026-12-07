@@ -2,15 +2,85 @@
 //!
 //! The fixture is disposable and never touches the repository containing this
 //! test. Git and Cargo are run only inside the temporary fixture.
+//!
+//! The board half of the trial runs through the **production** surfaces, not a
+//! private copy of them: the orchestrator add/ready verbs call
+//! `zeroclaw::task_cli::handle_task_command` (the exact handler
+//! `zeroclaw task --profile …` uses), the builder claim and reviewer checkoff
+//! call the Discord `/task` parser plus `BoardStore`, and the returned
+//! `DiscordTaskCommand` is what the channel route executes. Live Discord
+//! Gateway/thread delivery is unavailable offline and is not claimed here.
 
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use zeroclaw::TaskCommands;
+use zeroclaw::task_cli::{TaskOutput, handle_task_command};
 use zeroclaw_channels::kanban::{
-    BoardPermissions, BoardStore, CAP_ADD, CAP_CHECKOFF, CAP_CLAIM, CAP_COMPLETE, CAP_LIST,
-    CAP_READY, NewTask, TaskAction, TaskState,
+    BoardStore, CAP_ADD, CAP_CHECKOFF, CAP_CLAIM, CAP_COMPLETE, CAP_LIST, CAP_PRESENT, CAP_READY,
+    DiscordTaskCommand, TaskState, parse_discord_command, permissions_for_agent,
 };
+use zeroclaw_config::schema::{AliasedAgentConfig, Config, RiskProfileConfig};
+
+#[derive(Default)]
+struct CapturedLines(Vec<String>);
+
+impl TaskOutput for CapturedLines {
+    fn line(&mut self, text: &str) {
+        self.0.push(text.to_string());
+    }
+}
+
+fn config_for_fixture(data_dir: &Path) -> Config {
+    let mut config = Config {
+        data_dir: data_dir.to_path_buf(),
+        ..Config::default()
+    };
+    for (alias, capabilities) in [
+        (
+            "orchestrator",
+            vec![CAP_ADD, CAP_READY, CAP_LIST, CAP_PRESENT],
+        ),
+        ("builder", vec![CAP_CLAIM, CAP_COMPLETE, CAP_LIST]),
+        ("reviewer", vec![CAP_CHECKOFF, CAP_LIST]),
+    ] {
+        config.agents.insert(
+            alias.to_string(),
+            AliasedAgentConfig {
+                risk_profile: format!("{alias}-risk").into(),
+                ..AliasedAgentConfig::default()
+            },
+        );
+        config.risk_profiles.insert(
+            format!("{alias}-risk"),
+            RiskProfileConfig {
+                allowed_tools: capabilities.into_iter().map(str::to_string).collect(),
+                ..RiskProfileConfig::default()
+            },
+        );
+    }
+    config
+}
+
+/// Drive the production CLI handler and assert the write it reports.
+fn cli_task(config: &Config, profile: &str, command: &TaskCommands) {
+    let mut out = CapturedLines::default();
+    handle_task_command(config, profile, command, &mut out)
+        .unwrap_or_else(|error| panic!("CLI task verb for {profile} failed: {error:#}"));
+    assert!(
+        !out.0.is_empty(),
+        "a successful CLI verb must report through stdout"
+    );
+}
+
+/// Parse the production Discord `/task` command and require the shape the
+/// route executes.
+fn discord_command(content: &str) -> DiscordTaskCommand {
+    parse_discord_command(content)
+        .unwrap_or_else(|| panic!("{content:?} must be reserved by the Discord parser"))
+        .unwrap_or_else(|error| panic!("{content:?} must parse: {error:#}"))
+}
 
 fn run_git(root: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
@@ -50,59 +120,70 @@ fn vonix_team_fixture_produces_commit_test_and_read_only_review_evidence() {
     run_git(root, &["config", "user.name", "Vonix Harness"]);
     run_git(root, &["config", "user.email", "harness@example.invalid"]);
 
-    // Runtime board phase: this uses the real persistent board implementation
-    // against the disposable fixture's canonical data directory. The profiles
-    // below model the least-privilege WP4 route, rather than bypassing it with
-    // prompt text or test-only mutation helpers.
-    let board = BoardStore::new(root.join("runtime-data").as_path());
-    let orchestrator = BoardPermissions::from_capabilities(
-        [CAP_ADD, CAP_READY, CAP_LIST]
-            .into_iter()
-            .map(str::to_string),
+    // Runtime board phase — production entrypoints only.
+    //
+    // The orchestrator adds and promotes the task through the same library
+    // handler the `zeroclaw task` binary dispatches. The builder/reviewer verbs
+    // are expressed as the Discord `/task` text the channel ingress reserves;
+    // the production parser yields the command the route executes. This keeps
+    // the harness on routed surfaces without pretending a live Gateway exists.
+    let data_dir = root.join("runtime-data");
+    let config = config_for_fixture(&data_dir);
+    cli_task(
+        &config,
+        "orchestrator",
+        &TaskCommands::Add {
+            id: "WPK-2026-12-07-trial".to_string(),
+            title: "Board-driven WP4 trial".to_string(),
+            brief: "Move a real fixture change through the runtime board".to_string(),
+        },
     );
-    let worker = BoardPermissions::from_capabilities(
-        [CAP_CLAIM, CAP_COMPLETE, CAP_LIST]
-            .into_iter()
-            .map(str::to_string),
+    cli_task(
+        &config,
+        "orchestrator",
+        &TaskCommands::State {
+            id: "WPK-2026-12-07-trial".to_string(),
+            action: "ready".to_string(),
+            evidence: None,
+            reason: None,
+        },
     );
-    let reviewer = BoardPermissions::from_capabilities(
-        [CAP_CHECKOFF, CAP_LIST].into_iter().map(str::to_string),
-    );
-    let task = board
-        .add(
-            "orchestrator",
-            &orchestrator,
-            NewTask {
-                id: "WPK-2026-12-07-trial".to_string(),
-                title: "Board-driven WP4 trial".to_string(),
-                brief: "Move a real fixture change through the runtime board".to_string(),
-            },
-        )
-        .expect("board task creation");
-    assert_eq!(task.state, TaskState::Backlog);
+
+    let board = BoardStore::new(&data_dir);
+    let mut loaded = board.load().expect("board after the CLI phase");
+    let task = loaded
+        .tasks
+        .remove("WPK-2026-12-07-trial")
+        .expect("CLI-created task");
+    assert_eq!(task.state, TaskState::Ready);
+    assert_eq!(task.created_by, "orchestrator");
+
+    // Builder claim through the Discord command grammar the ingress reserves.
+    let DiscordTaskCommand::State {
+        task_id: claimed_id,
+        action: claim,
+        ..
+    } = discord_command("/task state WPK-2026-12-07-trial claim")
+    else {
+        panic!("the claim command must parse into a state transition");
+    };
+    assert_eq!(claimed_id, task.id);
+    let worker = permissions_for_agent(&config, "builder").expect("builder capabilities");
     board
-        .transition(
-            "orchestrator",
-            &orchestrator,
-            &task.id,
-            TaskAction::Ready,
-            None,
-            None,
-        )
-        .expect("board ready transition");
-    board
-        .transition("builder", &worker, &task.id, TaskAction::Claim, None, None)
-        .expect("board claim transition");
-    let refused_without_evidence = board.transition(
-        "builder",
-        &worker,
-        &task.id,
-        TaskAction::Complete,
-        None,
-        None,
-    );
+        .transition("builder", &worker, &claimed_id, claim, None, None)
+        .expect("board claim transition via the routed command");
+
+    // Completion without evidence is refused by the state machine, through the
+    // same routed command shape.
+    let DiscordTaskCommand::State { action, .. } =
+        discord_command("/task state WPK-2026-12-07-trial complete")
+    else {
+        panic!("the completion command must parse into a state transition");
+    };
     assert!(
-        refused_without_evidence.is_err(),
+        board
+            .transition("builder", &worker, &task.id, action, None, None)
+            .is_err(),
         "completion without evidence must be refused by runtime state enforcement"
     );
 
@@ -147,29 +228,33 @@ fn vonix_team_fixture_produces_commit_test_and_read_only_review_evidence() {
     let builder_tree = run_git(root, &["rev-parse", "HEAD^{tree}"]);
     let fixture_tests = "cargo test --offline --quiet: passed";
     let evidence = format!("commit={builder_commit} tree={builder_tree} tests={fixture_tests}");
+    // The evidence carries spaces, so the routed command must quote it exactly
+    // as an operator would in Discord.
+    let completion = format!("/task state {} complete --evidence \"{evidence}\"", task.id);
+    let DiscordTaskCommand::State { action, .. } = discord_command(&completion) else {
+        panic!("the evidence command must parse into a state transition");
+    };
     board
-        .transition(
-            "builder",
-            &worker,
-            &task.id,
-            TaskAction::Complete,
-            Some(&evidence),
-            None,
-        )
+        .transition("builder", &worker, &task.id, action, Some(&evidence), None)
         .expect("board completion with real evidence");
     assert_eq!(
         board.load().expect("board after completion").tasks[&task.id].state,
         TaskState::InReview
     );
+
+    // Reviewer checkoff through the reserved command, authorized by the
+    // reviewer profile's own capability resolution.
+    let DiscordTaskCommand::State {
+        task_id: checkoff_id,
+        action: checkoff,
+        ..
+    } = discord_command(&format!("/task state {id} checkoff", id = task.id))
+    else {
+        panic!("the checkoff command must parse into a state transition");
+    };
+    let reviewer = permissions_for_agent(&config, "reviewer").expect("reviewer capabilities");
     let reviewer_checkoff = board
-        .transition(
-            "reviewer",
-            &reviewer,
-            &task.id,
-            TaskAction::Checkoff,
-            None,
-            None,
-        )
+        .transition("reviewer", &reviewer, &checkoff_id, checkoff, None, None)
         .expect("board reviewer checkoff");
     assert_eq!(reviewer_checkoff.task.state, TaskState::Done);
     assert_eq!(reviewer_checkoff.task.assignee.as_deref(), Some("builder"));
@@ -188,7 +273,7 @@ fn vonix_team_fixture_produces_commit_test_and_read_only_review_evidence() {
     assert_eq!(before_review, after_review, "reviewer must be read-only");
 
     let evidence_report = format!(
-        "{{\"orchestrator_commit\":\"{orchestrator_commit}\",\"builder_commit\":\"{builder_commit}\",\"builder_tree\":\"{builder_tree}\",\"fixture_tests\":\"passed\",\"board_task\":\"{}\",\"board_state\":\"Done\",\"reviewer_read_only\":true}}\n",
+        "{{\"orchestrator_commit\":\"{orchestrator_commit}\",\"builder_commit\":\"{builder_commit}\",\"builder_tree\":\"{builder_tree}\",\"fixture_tests\":\"passed\",\"cli_route\":\"zeroclaw::task_cli::handle_task_command\",\"discord_route\":\"kanban::parse_discord_command\",\"board_task\":\"{}\",\"board_state\":\"Done\",\"reviewer_read_only\":true}}\n",
         task.id
     );
     fs::write(root.join("vonix-evidence.json"), evidence_report).expect("harness evidence");

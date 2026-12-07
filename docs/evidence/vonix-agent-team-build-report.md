@@ -9,31 +9,46 @@ Scope: WP1-WP4 preservation plus WPK board implementation and local trial; no ex
 
 ## Commands
 
+Rows marked *(predecessor)* belong to the previous candidate and were not
+re-executed here; unmarked rows were run against this handoff's bytes.
+
 | Command | Result |
 |---|---:|
-| `cargo fmt --all` | 0 |
+| `cargo fmt --all` *(predecessor)* | 0 |
+| `cargo check -p zeroclaw-config` *(predecessor; subsumed by the CLI check below)* | 0 |
+| `cargo check -p zeroclaw-channels --features channel-discord` *(predecessor)* | 0 |
+| `cargo test -p zeroclaw-channels --features channel-discord --lib mode_bindings_persist_and_isolate_threads_and_dm_users` *(predecessor; included in the full lib suite below)* | 0 — 1 passed, 0 failed |
+| `cargo test -p zeroclaw-channels --features channel-discord --lib bound_thread_bypasses_mention_only_admission` *(predecessor; included in the full lib suite below)* | 0 — 1 passed, 0 failed |
+| `cargo clippy -p zeroclaw-channels --features channel-discord --lib -- -D warnings` *(predecessor)* | 101 — pre-existing `zeroclaw-providers/src/lib.rs:1121,1125` `needless_borrows_for_generic_args` |
 | `cargo fmt --all -- --check` | 0 |
-| `cargo check -p zeroclaw-config` | 0 |
-| `cargo check -p zeroclaw-channels --features channel-discord` | 0 |
-| `cargo test -p zeroclaw-channels --features channel-discord --lib mode_bindings_persist_and_isolate_threads_and_dm_users` | 0 — 1 passed, 0 failed |
-| `cargo test -p zeroclaw-channels --features channel-discord --lib bound_thread_bypasses_mention_only_admission` | 0 — 1 passed, 0 failed |
-| `cargo clippy -p zeroclaw-channels --features channel-discord --lib -- -D warnings` | 101 — pre-existing `zeroclaw-providers/src/lib.rs:1121,1125` `needless_borrows_for_generic_args` |
-| `cargo test -p zeroclaw-channels --features channel-discord --lib kanban::tests` | 0 — 5 passed, 0 failed |
-| `cargo test -p zeroclaw-channels --features channel-discord --lib` | 0 — 2070 passed, 0 failed, 2 ignored |
+| `cargo test -p zeroclaw-channels --features channel-discord --lib kanban::tests` | 0 — 19 passed, 1 ignored, 0 failed |
+| `cargo test -p zeroclaw-channels --features channel-discord --lib` | 0 — 2093 passed, 0 failed, 3 ignored |
+| `cargo test -p zeroclaw --lib --features agent-runtime task_cli::tests` | 0 — 3 passed, 0 failed |
+| `cargo test --test system system::vonix_agent_team_harness --features agent-runtime` | 0 — 1 passed, 0 failed, 0 ignored |
 | `cargo check -p zeroclaw --features agent-runtime --bin zeroclaw` | 0 |
 | `cargo check -p zeroclaw --no-default-features --bin zeroclaw` | 0 |
+| `cargo check -p zeroclaw --lib --tests --features agent-runtime` | 0 |
 | `rustfmt --edition 2024 --check tools/vonix_agent_team_harness.rs tests/system/vonix_agent_team_harness.rs` | 0 |
-| `rustc --edition 2024 tools/vonix_agent_team_harness.rs -o /tmp/vonix-agent-team-harness-final && /tmp/vonix-agent-team-harness-final` | 0 — 1 fixture test passed, 0 failed |
+| `rustc --edition 2024 tools/vonix_agent_team_harness.rs -o /tmp/vonix-agent-team-harness-final && /tmp/vonix-agent-team-harness-final` *(predecessor; the workspace system test above now covers this ground)* | 0 — 1 fixture test passed, 0 failed |
 | `scripts/ci/docs_quality_gate.sh` | 0 |
 | `scripts/ci/docs_links_gate.sh` | 0 |
 | `git diff --check` | 0 |
 
-The standalone harness generated the ignored local artifact
-`target/vonix-agent-team-harness-evidence.json` containing fixture commit IDs,
-test status, and `reviewer_read_only: true`; its disposable fixture was deleted
-after the run. The workspace integration test contains the same behavior but was
-not used as the acceptance proof because the earlier offline attempt was blocked
-by uncached dependencies (`accessory v2.1.0` and `assert-json-diff v2.0.2`).
+The WP4 workspace system test (`system::vonix_agent_team_harness`) ran to
+completion in this handoff: 1 passed, 0 failed. It drives the production CLI
+handler and the reserved `/task` grammar against a disposable Git/Cargo fixture
+and asserts real commit/tree/test evidence, the no-evidence refusal, and a
+different-profile checkoff. The earlier candidate's uncached-dependency blocker
+(`accessory v2.1.0`, `assert-json-diff v2.0.2`) no longer applies because the
+harness no longer needs those test-only dependencies.
+
+Gate logs for this handoff: `<scratch>/wpksucc2/{gates.log,kanban-tests.log,`
+`channel-lib.log,check-agent-runtime.log,check-no-default.log,task-cli-tests.log,`
+`system-harness.log,check-tests.log}`. One intermediate attempt aborted with an
+environmental `rustc` SIGSEGV while compiling the third-party `chrono-tz` crate
+(suggested remedy: larger rustc stack); the rerun with `RUST_MIN_STACK=33554432`
+compiled the same unchanged source cleanly, so that abort is infrastructure, not
+a code failure.
 
 The strict clippy failure remains attributable to pre-existing provider code at
 `crates/zeroclaw-providers/src/lib.rs:1121` and `:1125`; Vonix channel warnings
@@ -53,19 +68,28 @@ were addressed. The build/check paths emit the unrelated pre-existing
   load/validate/atomic-replace runtime state approach and store task fields,
   evidence, timestamps, blocked reasons, history, and the one presentation
   binding.
+- Cross-process serialization (WPK successor 2): each read-modify-write runs
+  under a sibling `kanban.lock` advisory file lock obtained with
+  `File::try_lock` plus a process-wide gate, re-reads the committed state
+  *inside* the lock, stages through a unique `create_new` temp file, and keeps
+  exactly one previous generation as `kanban.json.bak`. A lock wait is bounded
+  (15 s) and fails loud rather than hanging.
+- Schema/recovery: `schema_version` must equal the supported version, and the
+  backup is validated exactly like the primary. Unusable content falls back to
+  the bounded backup and rewrites the primary; unusable primary *and* backup
+  fail closed; an I/O read error is never answered from the backup.
 - Focused board proof covers persistence and all six states' boundary rules,
   list filtering, malformed command reservation, empty-evidence refusal,
-  different-profile checkoff, and single-presentation binding in
-  `crates/zeroclaw-channels/src/kanban.rs`.
-- The WP4 system harness now runs the real board API against its disposable
-  Git/Cargo fixture and records commit SHA, tree SHA, and test status in the
-  task evidence before reviewer checkoff. The earlier candidate recorded that
-  its `cargo test --test system ... --no-default-features` run was blocked
-  because the managed global Cargo source cache is read-only and the
-  writable-cache retry could not fetch an uncached crate while the network is
-  restricted; this handoff did not rerun that workspace integration test, so the
-  harness execution remains an inherited, unverified blocker rather than a
-  success claim.
+  different-profile checkoff, single-presentation binding, 8-thread concurrent
+  mutation pressure, 4 child-process concurrent writers, the
+  valid/recoverable/unsupported-corrupt recovery matrix, and bounded rendering.
+- The WP4 system harness runs the **production** surfaces against its
+  disposable Git/Cargo fixture: `zeroclaw::task_cli::handle_task_command` (the
+  handler `src/main.rs` dispatches) for the orchestrator add/ready verbs, and
+  `kanban::parse_discord_command` for the builder claim, completion, and
+  reviewer checkoff command text. The earlier candidate's direct-BoardStore-only
+  harness is replaced, not supplemented. Whether the harness executed in this
+  handoff is recorded in the gate table below.
 - WPK successor handoff (2026-12-07) gated the in-crate implementation on this
   host: `cargo test -p zeroclaw-channels --features channel-discord --lib
   kanban::tests` ran 5 tests, 0 failed; the full
@@ -75,8 +99,16 @@ were addressed. The build/check paths emit the unrelated pre-existing
   harness execution status above still stands unchanged.
 - Discord editable-message integration is offline-only in this candidate:
   `Channel::send_editable`/`update_editable`, Discord REST send/edit, and the
-  Orchestrator single-binding/update path are implemented. No bot token,
-  Gateway round trip, live thread message, or live board edit was performed.
+  Orchestrator single-binding/update path are implemented. Initial send and
+  later edits both pass through `fit_editable_content`, which counts characters
+  and refuses oversized content instead of truncating it; the board body itself
+  is rendered by `render_board_with_limit`, which withholds whole trailing rows
+  behind an explicit `+N more tasks not shown` footer. Route-level tests in
+  `crates/zeroclaw-channels/src/orchestrator/mod.rs` drive the production
+  `handle_runtime_command_for_delivery` path with an editable-channel double and
+  assert the recorded create/update bodies, the bound message id, and
+  thread scoping. No bot token, Gateway round trip, live thread message, or live
+  board edit was performed.
 
 ## Local evidence
 
