@@ -1,23 +1,25 @@
 # Vonix Agent Team build plan
 
-**Ticket:** `WPK-2026-12-07-v0.6-omp-successor`
-**Status:** WPK implementation candidate gated locally; successor review not performed
+**Ticket:** `WPK-2026-12-07-v0.6-deepseek-successor-4`
+**Status:** successor source candidate; unaccepted pending fresh parent gates and review
 **Date:** 2026-12-07
 **Candidate root:** `/home/vibegonex/DEV/vonix-agent-team`
 **Candidate branch:** `vonix-agent-team-build`
-**Pinned base:** `c508fee52b218ee1727189d03ceaf85a6cdf5afb` / tree `9f7f1d6674fe7a809827313e50134363387c7073`
-**Origin:** `https://github.com/Vonix-Network/vonix-agent-team.git` (no push performed)
+**Pinned base:** `1018c9790a7faaf8e4e479a4a5df4cd522b2bf87` / tree `6a5ef5e01f503e046197327a18be01ca5dc9a1cc`
+**Origin:** `https://github.com/Vonix-Network/vonix-agent-team.git` (candidate commit pushed to this branch only)
 
-This is a local private implementation candidate. No credentials, portal
-actions, GitHub actions, VPS work, live Discord actions, deployment, or
-publication are performed by this package.
+- This is a local private implementation candidate. No credentials, portal
+  actions, VPS work, live Discord actions, deployment, or publication are
+  performed by this package. The only remote effect is the owner-authorized
+  candidate commit on `origin/vonix-agent-team-build`.
 
 ## Decisions and live baseline
 
 - Work stays on Oro's box for this package.
-- The private Vonix origin remote is present locally; this run does not use it
-  for a push. The existing `upstream` remote is preserved.
-- This candidate starts exactly from the immutable WPK pin above, not from a
+- The private Vonix origin remote is present locally and receives only the
+  owner-authorized candidate commit on `vonix-agent-team-build`. The existing
+  `upstream` remote is preserved.
+- This successor starts exactly from the immutable WPK pin above, not from a
   floating branch or tag.
 - Build locally first. Defer private GitHub-fork creation and Discord bot
   creation/live proof until the required portal/account authority is separately
@@ -36,10 +38,11 @@ publication are performed by this package.
   A fresh OMP inventory read was `BLOCKED` by its read-only local database;
   this plan does not treat that failed recheck as proof of a different state.
 
-## Review rule
+## Review boundary
 
-**Luna-builder/Sol-only-final-review:** Luna is the builder; Sol performs the
-only final review. No intermediate review gates are introduced.
+This is a source candidate only. Hermes remains the acceptance authority; fresh
+parent gates and review are pending. No reviewer ACCEPT, publication,
+deployment, or live Discord proof is claimed here.
 
 Codex route wording from the owner is retained exactly: **Codex CLI
 non-interactive write run, requested model gpt-5.6-luna, observed live marker
@@ -112,6 +115,9 @@ route gpt-5.6-luna through provider openai, sandbox workspace-write.**
 - Persist the board at `<data-dir>/vonix/kanban.json`, using the same canonical
   runtime data directory as existing mode state. Do not add a second agent or
   policy registry.
+- If the primary board is missing, recover a valid `kanban.json.bak` and restore
+  it; retain an empty board only when both generations are absent, and fail
+  closed on backup read or validation errors.
 - Keep the six states, task/evidence/history fields, and transition checks in
   `crates/zeroclaw-channels/src/kanban.rs`. Board capabilities are explicit
   entries in the existing risk-profile `allowed_tools` source; an empty list
@@ -119,8 +125,10 @@ route gpt-5.6-luna through provider openai, sandbox workspace-write.**
 - The CLI uses `zeroclaw task --profile <alias> add|list|state`; Discord uses
   the reserved `/task add|list|state` path before model routing. The
   Orchestrator profile may bind one editable board message in its Discord
-  thread; later accepted mutations update that same message when the adapter
-  supports it.
+  thread; an in-process async gate covers concurrent discovery/create/bind
+  operations across the awaited channel send, and later accepted mutations
+  update that same message when the adapter supports it. Multi-process sharing
+  requires one owner boundary for the Discord alias.
 - The system fixture trial proves Backlog -> Ready -> In Progress -> In Review
   -> Done with real local Git commit/tree and Cargo test evidence, refusal of
   completion without evidence, and reviewer checkoff by a different profile.
@@ -135,8 +143,8 @@ route gpt-5.6-luna through provider openai, sandbox workspace-write.**
   missing portal, account, GitHub, Discord, provider-auth, or live-service
   evidence `BLOCKED`.
 - Acceptance: WP0-WP4 local evidence is linked, remaining external effects are
-  explicitly deferred, the candidate is ready for Sol's one final review, and
-  no intermediate review gate is added.
+  explicitly deferred, and the successor remains unaccepted pending fresh
+  parent gates and review.
 
 ## Evidence ledger template
 
@@ -158,11 +166,11 @@ unavailable, not that the requirement is satisfied.
 | WP3 | Mode presets enforce provider/model, runtime, tools, paths, approvals; starter profiles wire existing skills/cron/MCP/memory/identity | starter config, existing policy/runtime sources, local config/policy tests | PASS locally; provider completion BLOCKED |
 | WP4 | Disposable orchestrator -> builder -> reviewer harness with commit/test/read-only evidence | `tests/system/vonix_agent_team_harness.rs` | PASS locally; board trial included |
 | WP4 | Setup/secret/profile/thread/mode/limitations documentation and safe starter files | `docs/book/src/contributing/vonix-agent-team.md`, `examples/vonix-agent-team/` | PASS locally |
-| WPK | Persistent six-column board, fields/history, permissioned transitions, CLI/Discord routes | `crates/zeroclaw-channels/src/kanban.rs`, `src/task_cli.rs`, `crates/zeroclaw-channels/src/orchestrator/mod.rs` | PASS locally — focused tests include cross-thread and cross-process concurrency, schema/recovery matrix, and route dispatch; channel lib suite green; CLI check green |
-| WPK | Cross-process serialization, schema validation, bounded backup recovery | `crates/zeroclaw-channels/src/kanban.rs` | PASS locally — advisory file lock + process gate, unique staging, one bounded backup, fail-closed pair |
+| WPK | Persistent six-column board, fields/history, permissioned transitions, CLI/Discord routes | `crates/zeroclaw-channels/src/kanban.rs`, `src/task_cli.rs`, `crates/zeroclaw-channels/src/orchestrator/mod.rs` | Successor implementation; fresh parent gates pending |
+| WPK | Cross-process serialization, schema validation, bounded backup recovery | `crates/zeroclaw-channels/src/kanban.rs` | Successor implementation includes missing-primary recovery and fail-closed backup handling; fresh parent gates pending |
 | WPK | Board-driven fixture trial with real commit/tree/test evidence and negative evidence control | `tests/system/vonix_agent_team_harness.rs` | PASS locally — runs the production CLI handler and the reserved `/task` grammar |
-| WPK | One editable Discord board message and concise state notes | Channel trait/Discord adapter/orchestrator path; no live token | OFFLINE route-level integration and limit handling tested; live proof BLOCKED |
-| WP5 | Full integrated team proof and review | local report plus Sol review record | READY FOR SOL REVIEW; live/external claims BLOCKED |
+| WPK | One editable Discord board message and concise state notes | Channel trait/Discord adapter/orchestrator path; no live token | Successor includes offline concurrent route coverage; live proof BLOCKED |
+| WP5 | Full integrated team proof and review | local report plus parent gate/review record | UNACCEPTED — fresh parent gates/review pending; live/external claims BLOCKED |
 
 ## Local source map
 
@@ -178,6 +186,7 @@ and the canonical schema in `crates/zeroclaw-config/src/schema.rs`.
 ## Validation and effects
 
 Validation commands, exit codes, test counts, and explicit external blockers
-are recorded in `docs/evidence/vonix-agent-team-build-report.md`. Do not
-commit. Do not create a fork, bot, PR, credential, deployment, or live
-message. **EFFECTS=NOT_PERFORMED.**
+are recorded in `docs/evidence/vonix-agent-team-build-report.md`. The candidate
+is committed and pushed to `origin/vonix-agent-team-build` only; no fork, bot,
+PR, credential, deployment, or live message is created.
+**EFFECTS=COMMIT_AND_PUSH.**

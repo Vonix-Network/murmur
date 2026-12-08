@@ -6027,6 +6027,27 @@ async fn handle_runtime_command_for_delivery(
 /// because this is the caller that owns the one-message contract.
 const KANBAN_BOARD_MESSAGE_LIMIT: usize = 2000;
 
+/// Serialize the presentation discovery/create/bind transaction for each
+/// canonical board path within this process. The board's synchronous advisory
+/// lock cannot safely span the external async send, so the gate covers that
+/// await instead and the subsequent durable binding. This is intentionally
+/// process-local: a Discord alias sharing a data directory must have one
+/// orchestrator owner process; a multi-process deployment needs an external
+/// single-owner boundary before it can claim the same one-message contract.
+static KANBAN_PRESENTATION_GATES: OnceLock<Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>> =
+    OnceLock::new();
+
+fn kanban_presentation_gate(path: &Path) -> Arc<tokio::sync::Mutex<()>> {
+    let gates = KANBAN_PRESENTATION_GATES.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut gates = gates
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    gates
+        .entry(path.to_path_buf())
+        .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
+        .clone()
+}
+
 async fn handle_kanban_command_for_delivery(
     ctx: &ChannelRuntimeContext,
     msg: &zeroclaw_api::channel::ChannelMessage,
@@ -6204,6 +6225,11 @@ async fn refresh_kanban_presentation(
         thread_id: thread_id.to_string(),
         message_id: String::new(),
     };
+
+    // The guard deliberately spans the await in send_editable. A synchronous
+    // filesystem lock is never held across that external operation.
+    let presentation_gate = kanban_presentation_gate(store.path());
+    let _presentation_guard = presentation_gate.lock().await;
 
     let existing = match store.presentation() {
         Ok(existing) => existing,
@@ -26497,6 +26523,13 @@ api_key = "anthropic-key"
         pub(super) editable_creates: tokio::sync::Mutex<Vec<SendMessage>>,
         pub(super) editable_updates: tokio::sync::Mutex<Vec<(String, String, String)>>,
         editable_creates_fail: bool,
+        editable_create_gate: Option<Arc<EditableCreateGate>>,
+    }
+
+    pub(super) struct EditableCreateGate {
+        first_create: AtomicBool,
+        pub(super) started: tokio::sync::Notify,
+        pub(super) release: tokio::sync::Notify,
     }
 
     impl EditableRecordingChannel {
@@ -26505,6 +26538,21 @@ api_key = "anthropic-key"
                 editable_creates_fail: true,
                 ..Self::default()
             }
+        }
+
+        pub(super) fn delayed_first_create() -> (Self, Arc<EditableCreateGate>) {
+            let gate = Arc::new(EditableCreateGate {
+                first_create: AtomicBool::new(true),
+                started: tokio::sync::Notify::new(),
+                release: tokio::sync::Notify::new(),
+            });
+            (
+                Self {
+                    editable_create_gate: Some(Arc::clone(&gate)),
+                    ..Self::default()
+                },
+                gate,
+            )
         }
     }
 
@@ -26533,6 +26581,12 @@ api_key = "anthropic-key"
         async fn send_editable(&self, message: &SendMessage) -> anyhow::Result<Option<String>> {
             if self.editable_creates_fail {
                 anyhow::bail!("synthetic editable create failure");
+            }
+            if let Some(gate) = &self.editable_create_gate
+                && gate.first_create.swap(false, Ordering::AcqRel)
+            {
+                gate.started.notify_one();
+                gate.release.notified().await;
             }
             let mut creates = self.editable_creates.lock().await;
             creates.push(message.clone());
@@ -59784,6 +59838,78 @@ mod kanban_route_tests {
         assert_eq!(bound.message_id, "editable-1");
         assert_eq!(bound.thread_id, "thread-1");
         assert_eq!(bound.recipient, "channel-100");
+    }
+
+    #[tokio::test]
+    async fn concurrent_first_mutations_create_one_editable_message() {
+        let dir = TempDir::new().unwrap();
+        let ctx = kanban_route_ctx(dir.path(), "orchestrator", ORCHESTRATOR_CAPS);
+        let (channel_impl, gate) = EditableRecordingChannel::delayed_first_create();
+        let channel = Arc::new(channel_impl);
+        let target: Arc<dyn Channel> = channel.clone();
+
+        let first_msg = kanban_route_message(
+            "/task add WPK-CONCURRENT-A --title \"a\" --brief \"first\"",
+            "thread-concurrent",
+        );
+        let first_id = first_msg.id.clone();
+        let first_ctx = Arc::clone(&ctx);
+        let first_target = Arc::clone(&target);
+        let first = tokio::spawn(async move {
+            handle_runtime_command_for_delivery(
+                &first_ctx,
+                &first_msg,
+                Some(&first_target),
+                &first_id,
+            )
+            .await
+        });
+        gate.started.notified().await;
+
+        let mut second_msg = kanban_route_message(
+            "/task add WPK-CONCURRENT-B --title \"b\" --brief \"second\"",
+            "thread-concurrent",
+        );
+        second_msg.id = "discord_msg_2".into();
+        let second_id = second_msg.id.clone();
+        let second_ctx = Arc::clone(&ctx);
+        let second_target = Arc::clone(&target);
+        let second = tokio::spawn(async move {
+            handle_runtime_command_for_delivery(
+                &second_ctx,
+                &second_msg,
+                Some(&second_target),
+                &second_id,
+            )
+            .await
+        });
+        tokio::task::yield_now().await;
+        gate.release.notify_one();
+
+        assert!(first.await.expect("first route task"));
+        assert!(second.await.expect("second route task"));
+
+        let creates = channel.editable_creates.lock().await;
+        assert_eq!(creates.len(), 1, "concurrent first delivery creates once");
+        drop(creates);
+        let updates = channel.editable_updates.lock().await;
+        assert_eq!(
+            updates.len(),
+            1,
+            "the later caller updates the bound message"
+        );
+        assert_eq!(updates[0].1, "editable-1");
+        drop(updates);
+
+        let state = crate::kanban::BoardStore::new(dir.path())
+            .load()
+            .expect("board");
+        assert!(state.tasks.contains_key("WPK-CONCURRENT-A"));
+        assert!(state.tasks.contains_key("WPK-CONCURRENT-B"));
+        assert_eq!(
+            state.presentation.expect("presentation").message_id,
+            "editable-1"
+        );
     }
 
     #[tokio::test]

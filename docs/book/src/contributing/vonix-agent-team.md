@@ -1,5 +1,10 @@
 # Vonix Agent Team (local candidate)
 
+Ticket `WPK-2026-12-07-v0.6-deepseek-successor-4`, based on
+`1018c9790a7faaf8e4e479a4a5df4cd522b2bf87` / tree
+`6a5ef5e01f503e046197327a18be01ca5dc9a1cc`. This documentation describes an
+unaccepted source candidate; review and acceptance remain outstanding.
+
 This candidate uses ZeroClaw's existing named-agent configuration as the
 canonical team registry. A team mode is an existing `[agents.<alias>]` entry;
 its provider/model reference, runtime profile, risk profile, workspace,
@@ -17,7 +22,7 @@ logged with old/new aliases without logging credentials.
 
 ## Safe starter
 
-Copy [`examples/vonix-agent-team`](../../../examples/vonix-agent-team) into a
+Copy `examples/vonix-agent-team` from the repository root into a
 disposable local directory. It defines these conservative starter profiles:
 
 - `orchestrator`: supervised planning and bounded delegation
@@ -108,13 +113,15 @@ committed generation is retained as exactly one bounded backup,
 `kanban.json.bak`; validation of both copies is described below.
 
 The store refuses a board whose `schema_version` is not the version this build
-writes. If the primary file is malformed, has an unsupported version, or fails
-structural validation, the load falls back to the single backup, which must
-pass the same validation; the recovered state is written back over the primary.
-If the primary and the backup are both unusable — or the primary cannot be read
-at all, as opposed to being unusable content — the operation fails closed and
-never silently continues with an empty board. Recovery restores previously
-accepted bytes only; it never invents tasks, grants, or a presentation binding.
+writes. If the primary file is missing and the single backup exists, the load
+recovers the backup and restores it as the primary. Only when both generations
+are absent does first-run loading initialize an empty board. If the primary is
+malformed, has an unsupported version, or fails structural validation, the load
+also falls back to the backup, which must pass the same validation; the
+recovered state is written back over the primary. Any backup read or validation
+failure, or any other primary I/O failure, fails closed and never silently
+continues with an empty board. Recovery restores previously accepted bytes
+only; it never invents tasks, grants, or a presentation binding.
 
 Board permissions resolve from the selected agent's existing risk profile
 `allowed_tools` list. The starter config names the capabilities explicitly:
@@ -143,9 +150,14 @@ non-empty reason. A malformed or unauthorized `/task` command is answered as a
 refusal and is not sent to the model as a prompt.
 
 An Orchestrator profile with `kanban.task.present` can create one editable
-board message in its bound Discord thread. Later accepted mutations update
-that same message through the channel adapter; concise acting-profile notes
-are sent as normal threaded replies.
+board message in its bound Discord thread. Within one process, an async gate
+keyed by the canonical board path serializes presentation discovery, the
+awaited external create, and durable binding; later accepted mutations update
+that same message through the channel adapter. The synchronous board file lock
+is never held across the external await. A deployment sharing one board across
+multiple processes must provide one owner for the Discord alias before claiming
+the one-message contract. Concise acting-profile notes are sent as normal
+threaded replies.
 
 The board text is rendered to fit the transport's 2000-character message
 limit. Rather than truncating, the renderer keeps the leading rows that fit and
@@ -163,7 +175,7 @@ Discord token or live Gateway proof, so live message editing remains
 Run the deterministic disposable fixture harness with:
 
 ```text
-cargo test --test test_system system::vonix_agent_team_harness -- --nocapture
+cargo test --test system system::vonix_agent_team_harness --features agent-runtime -- --nocapture
 ```
 
 It creates a temporary Git/Cargo repository, creates the board task through
@@ -181,8 +193,9 @@ The in-crate route tests in
 `crates/zeroclaw-channels/src/orchestrator/mod.rs` additionally drive
 `handle_runtime_command_for_delivery` against an editable-channel double that
 records the production `send_editable`/`update_editable` calls, their bodies,
-and the recipient/thread scope. They are the offline stand-in for a live
-Discord thread; they are not live evidence.
+and the recipient/thread scope, including concurrent first-delivery behavior.
+They are the offline stand-in for a live Discord thread; they are not live
+evidence and do not prove live Discord Gateway/REST delivery or editing.
 
 When workspace test dependencies are unavailable offline, the same proof can
 be run without the workspace test graph:

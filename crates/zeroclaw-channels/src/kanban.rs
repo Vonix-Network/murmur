@@ -8,8 +8,8 @@
 //! through a uniquely named staging file, so a restart observes the same board
 //! without keeping a stale policy snapshot and concurrent CLI/Discord writers
 //! cannot clobber each other. The previous generation is retained as exactly
-//! one bounded backup that a malformed or unsupported primary may recover from;
-//! two unusable copies fail closed.
+//! one bounded backup that a missing, malformed, or unsupported primary may
+//! recover from; two unusable copies fail closed.
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -358,7 +358,7 @@ impl BoardStore {
     }
 
     /// Load the board, recovering from the last known-good backup when the
-    /// primary is malformed or carries an unsupported schema version.
+    /// primary is missing, malformed, or carries an unsupported schema version.
     ///
     /// Recovery is bounded to exactly the one sibling backup this store
     /// writes, and the backup passes the same validation as the primary: a
@@ -389,9 +389,9 @@ impl BoardStore {
     }
 
     /// Classify the primary file. A read error (permissions, I/O) is an
-    /// operational failure and propagates; only *unusable content* is eligible
-    /// for backup recovery, so a permissions problem cannot be silently
-    /// resolved by reading different data.
+    /// operational failure and propagates; only a missing file or *unusable
+    /// content* is eligible for backup recovery, so a permissions problem
+    /// cannot be silently resolved by reading different data.
     fn read_primary(&self) -> Result<PrimaryRead> {
         match fs::read(&self.path) {
             Ok(bytes) => Ok(match parse_board(&bytes, &self.path) {
@@ -420,7 +420,30 @@ impl BoardStore {
     fn load_with_recovery(&self, actor: &str) -> Result<(BoardState, bool)> {
         let primary_error = match self.read_primary()? {
             PrimaryRead::Valid(state) => return Ok((state, false)),
-            PrimaryRead::Missing => return Ok((BoardState::default(), false)),
+            PrimaryRead::Missing => {
+                let backup_path = self.backup_path();
+                return match self.read_backup()? {
+                    Some(state) => {
+                        ::zeroclaw_log::record!(
+                            WARN,
+                            ::zeroclaw_log::Event::new(
+                                module_path!(),
+                                ::zeroclaw_log::Action::Note,
+                            )
+                            .with_outcome(::zeroclaw_log::EventOutcome::Unknown)
+                            .with_attrs(::serde_json::json!({
+                                "primary": self.path.display().to_string(),
+                                "backup": backup_path.display().to_string(),
+                                "error": "primary is missing",
+                                "actor": actor,
+                            })),
+                            "Kanban board state recovered from backup"
+                        );
+                        Ok((state, true))
+                    }
+                    None => Ok((BoardState::default(), false)),
+                };
+            }
             PrimaryRead::Unusable(error) => error,
         };
         let backup_path = self.backup_path();
@@ -1719,6 +1742,92 @@ mod tests {
             .expect("backup must survive the restore");
         let backup: BoardState = serde_json::from_slice(&backup_bytes).expect("backup parses");
         assert!(backup.tasks.contains_key("KEEP"));
+    }
+
+    #[test]
+    fn missing_primary_recovers_valid_backup_and_restores_it() {
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path();
+        let store = BoardStore::new(root);
+        let presentation = BoardPresentation {
+            channel: "discord".into(),
+            channel_alias: "orchestrator".into(),
+            recipient: "channel-1".into(),
+            thread_id: "thread-1".into(),
+            message_id: "message-1".into(),
+        };
+
+        store
+            .add(
+                "orchestrator",
+                &permissions(&[CAP_ADD]),
+                NewTask {
+                    id: "KEEP".into(),
+                    title: "accepted task".into(),
+                    brief: "survive a missing primary".into(),
+                },
+            )
+            .expect("seed task");
+        store
+            .set_presentation(presentation.clone())
+            .expect("bind presentation");
+        store
+            .add(
+                "orchestrator",
+                &permissions(&[CAP_ADD]),
+                NewTask {
+                    id: "NEWER".into(),
+                    title: "newer task".into(),
+                    brief: "the backup is the prior generation".into(),
+                },
+            )
+            .expect("create backup generation");
+
+        fs::remove_file(store.path()).expect("remove only the primary generation");
+        let recovered = store.load().expect("valid backup must be recovered");
+        let task = recovered.tasks.get("KEEP").expect("backup task");
+        assert_eq!(task.brief, "survive a missing primary");
+        assert_eq!(task.state_history.len(), 1, "history must survive recovery");
+        assert_eq!(recovered.presentation, Some(presentation));
+        assert!(
+            !recovered.tasks.contains_key("NEWER"),
+            "the backup is the prior generation, not the lost primary"
+        );
+
+        let restored = fs::read(store.path()).expect("recovery restores the primary");
+        let restored: BoardState = serde_json::from_slice(&restored).expect("restored board");
+        assert_eq!(restored, recovered);
+    }
+
+    #[test]
+    fn missing_primary_and_backup_start_with_an_empty_board() {
+        let dir = tempdir().expect("tempdir");
+        let state = BoardStore::new(dir.path()).load().expect("first load");
+        assert_eq!(state, BoardState::default());
+    }
+
+    #[test]
+    fn missing_primary_with_invalid_backup_fails_closed() {
+        let dir = tempdir().expect("tempdir");
+        write_raw_board(dir.path(), BOARD_BACKUP_FILE, b"[]");
+        assert!(
+            BoardStore::new(dir.path()).load().is_err(),
+            "an invalid backup must not be replaced with an empty board"
+        );
+    }
+
+    #[test]
+    fn missing_primary_with_unreadable_backup_fails_closed() {
+        let dir = tempdir().expect("tempdir");
+        let board_dir = dir.path().join(BOARD_DIRECTORY);
+        fs::create_dir_all(&board_dir).expect("board directory");
+        // A directory where the backup belongs makes `read` fail with an I/O
+        // error rather than "unusable content".
+        fs::create_dir(board_dir.join(BOARD_BACKUP_FILE)).expect("backup as directory");
+        assert!(
+            BoardStore::new(dir.path()).load().is_err(),
+            "a backup read failure must not yield an empty board"
+        );
     }
 
     #[test]

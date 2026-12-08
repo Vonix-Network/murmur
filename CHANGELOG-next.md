@@ -1,6 +1,11 @@
 # ZeroClaw v0.9.0
 
-## Vonix Agent Team WPK candidate (2026-12-07)
+## Vonix Agent Team WPK successor candidate (2026-12-07)
+
+Ticket `WPK-2026-12-07-v0.6-deepseek-successor-4`, based on
+`1018c9790a7faaf8e4e479a4a5df4cd522b2bf87` / tree
+`6a5ef5e01f503e046197327a18be01ca5dc9a1cc`. This is an unaccepted source
+candidate; review and acceptance remain outstanding.
 
 - Added a durable, risk-profile-authorized Kanban board at
   `<data-dir>/vonix/kanban.json` with six states, evidence/history records,
@@ -11,9 +16,14 @@
   unique temporary files, and retain exactly one bounded backup generation, so
   concurrent CLI/Discord callers cannot lose sibling tasks, transitions, or
   history.
-- Added schema-version validation and a bounded backup/recovery path: an
-  unusable primary falls back only to a backup that passes the same validation,
-  and a bad pair fails closed instead of reading as an empty board.
+- Added schema-version validation and a bounded backup/recovery path: a missing
+  or unusable primary falls back only to a backup that passes the same
+  validation, both missing generations retain first-run empty-board behavior,
+  and backup/read failures fail closed instead of inventing state.
+- Serialized the presentation discovery, awaited editable-message creation,
+  and durable binding within one process so concurrent first deliveries create
+  at most one board message; later same-scope callers update the bound message.
+  The offline route regression does not claim live Discord behavior.
 - Added the single editable Discord board-message integration through the
   existing channel adapter. The board renderer fits the 2000-character message
   limit by withholding whole trailing rows behind an explicit "N more tasks not
