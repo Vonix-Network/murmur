@@ -6027,27 +6027,6 @@ async fn handle_runtime_command_for_delivery(
 /// because this is the caller that owns the one-message contract.
 const KANBAN_BOARD_MESSAGE_LIMIT: usize = 2000;
 
-/// Serialize the presentation discovery/create/bind transaction for each
-/// canonical board path within this process. The board's synchronous advisory
-/// lock cannot safely span the external async send, so the gate covers that
-/// await instead and the subsequent durable binding. This is intentionally
-/// process-local: a Discord alias sharing a data directory must have one
-/// orchestrator owner process; a multi-process deployment needs an external
-/// single-owner boundary before it can claim the same one-message contract.
-static KANBAN_PRESENTATION_GATES: OnceLock<Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>> =
-    OnceLock::new();
-
-fn kanban_presentation_gate(path: &Path) -> Arc<tokio::sync::Mutex<()>> {
-    let gates = KANBAN_PRESENTATION_GATES.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut gates = gates
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    gates
-        .entry(path.to_path_buf())
-        .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
-        .clone()
-}
-
 async fn handle_kanban_command_for_delivery(
     ctx: &ChannelRuntimeContext,
     msg: &zeroclaw_api::channel::ChannelMessage,
@@ -6226,11 +6205,6 @@ async fn refresh_kanban_presentation(
         message_id: String::new(),
     };
 
-    // The guard deliberately spans the await in send_editable. A synchronous
-    // filesystem lock is never held across that external operation.
-    let presentation_gate = kanban_presentation_gate(store.path());
-    let _presentation_guard = presentation_gate.lock().await;
-
     let existing = match store.presentation() {
         Ok(existing) => existing,
         Err(error) => {
@@ -6270,10 +6244,53 @@ async fn refresh_kanban_presentation(
         return;
     }
 
+    let owner = uuid::Uuid::new_v4().to_string();
+    let reservation = crate::kanban::BoardPresentationReservation {
+        owner: owner.clone(),
+        channel: desired_scope.channel.clone(),
+        channel_alias: desired_scope.channel_alias.clone(),
+        recipient: desired_scope.recipient.clone(),
+        thread_id: desired_scope.thread_id.clone(),
+    };
+    match store.reserve_presentation(reservation) {
+        Ok(crate::kanban::PresentationReservationOutcome::Acquired) => {}
+        Ok(crate::kanban::PresentationReservationOutcome::AlreadyBound(existing)) => {
+            let text = match store.render_with_limit(KANBAN_BOARD_MESSAGE_LIMIT) {
+                Ok(text) => text,
+                Err(error) => {
+                    log_kanban_presentation_error(ctx, error, "Kanban board render failed");
+                    return;
+                }
+            };
+            if let Err(error) = channel
+                .update_editable(&existing.recipient, &existing.message_id, &text)
+                .await
+            {
+                log_kanban_presentation_error(ctx, error, "Kanban board message update failed");
+            }
+            return;
+        }
+        Err(error) => {
+            log_kanban_presentation_error(
+                ctx,
+                error,
+                "Kanban board presentation reservation failed; refusing a second message",
+            );
+            return;
+        }
+    }
+
     let text = match store.render_with_limit(KANBAN_BOARD_MESSAGE_LIMIT) {
         Ok(text) => text,
         Err(error) => {
             log_kanban_presentation_error(ctx, error, "Kanban board render failed");
+            if let Err(release_error) = store.release_presentation_reservation(&owner) {
+                log_kanban_presentation_error(
+                    ctx,
+                    release_error,
+                    "Kanban board presentation reservation cleanup failed",
+                );
+            }
             return;
         }
     };
@@ -6284,7 +6301,7 @@ async fn refresh_kanban_presentation(
                 message_id,
                 ..desired_scope
             };
-            if let Err(error) = store.set_presentation(presentation) {
+            if let Err(error) = store.bind_presentation(&owner, presentation) {
                 log_kanban_presentation_error(
                     ctx,
                     error,
@@ -6292,9 +6309,24 @@ async fn refresh_kanban_presentation(
                 );
             }
         }
-        Ok(None) => {}
+        Ok(None) => {
+            if let Err(error) = store.release_presentation_reservation(&owner) {
+                log_kanban_presentation_error(
+                    ctx,
+                    error,
+                    "Kanban board presentation reservation cleanup failed",
+                );
+            }
+        }
         Err(error) => {
             log_kanban_presentation_error(ctx, error, "Kanban board message creation failed");
+            if let Err(release_error) = store.release_presentation_reservation(&owner) {
+                log_kanban_presentation_error(
+                    ctx,
+                    release_error,
+                    "Kanban board presentation reservation cleanup failed",
+                );
+            }
         }
     }
 }
@@ -59892,14 +59924,11 @@ mod kanban_route_tests {
         let creates = channel.editable_creates.lock().await;
         assert_eq!(creates.len(), 1, "concurrent first delivery creates once");
         drop(creates);
-        let updates = channel.editable_updates.lock().await;
         assert_eq!(
-            updates.len(),
-            1,
-            "the later caller updates the bound message"
+            channel.editable_updates.lock().await.len(),
+            0,
+            "a competing process fails closed while the first reservation is active"
         );
-        assert_eq!(updates[0].1, "editable-1");
-        drop(updates);
 
         let state = crate::kanban::BoardStore::new(dir.path())
             .load()

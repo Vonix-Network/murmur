@@ -10,6 +10,9 @@
 //! cannot clobber each other. The previous generation is retained as exactly
 //! one bounded backup that a missing, malformed, or unsupported primary may
 //! recover from; two unusable copies fail closed.
+//! The first Discord presentation also uses a separate atomically-created
+//! reservation record under the same lock; an owner must bind or release it,
+//! and stale records fail closed rather than permitting a duplicate message.
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -34,6 +37,10 @@ pub const BOARD_SCHEMA_VERSION: u32 = 1;
 /// bounded backup of the last known-good state.
 const BOARD_LOCK_FILE: &str = "kanban.lock";
 const BOARD_BACKUP_FILE: &str = "kanban.json.bak";
+/// Durable first-presentation reservation. This is separate from the bounded
+/// board backup because an in-flight reservation must survive recovery from a
+/// previous board generation.
+const BOARD_PRESENTATION_RESERVATION_FILE: &str = "kanban.presentation.reserve";
 /// How long a mutation waits for the cross-process lock before failing loud.
 /// Writes are a cheap file replace, so a holder that outlives this is wedged.
 const LOCK_WAIT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -184,6 +191,47 @@ pub struct BoardPresentation {
     pub recipient: String,
     pub thread_id: String,
     pub message_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct BoardPresentationReservation {
+    pub owner: String,
+    pub channel: String,
+    pub channel_alias: String,
+    pub recipient: String,
+    pub thread_id: String,
+}
+
+impl BoardPresentationReservation {
+    fn matches_presentation(&self, presentation: &BoardPresentation) -> bool {
+        self.channel == presentation.channel
+            && self.channel_alias == presentation.channel_alias
+            && self.recipient == presentation.recipient
+            && self.thread_id == presentation.thread_id
+    }
+
+    fn validate(&self, source: &Path) -> Result<()> {
+        for (field, value) in [
+            ("owner", self.owner.as_str()),
+            ("channel", self.channel.as_str()),
+            ("recipient", self.recipient.as_str()),
+            ("thread_id", self.thread_id.as_str()),
+        ] {
+            if value.trim().is_empty() {
+                bail!(
+                    "board presentation reservation {} has an empty {field}",
+                    source.display()
+                );
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PresentationReservationOutcome {
+    Acquired,
+    AlreadyBound(BoardPresentation),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -357,6 +405,73 @@ impl BoardStore {
         self.path.with_file_name(BOARD_LOCK_FILE)
     }
 
+    fn presentation_reservation_path(&self) -> PathBuf {
+        self.path
+            .with_file_name(BOARD_PRESENTATION_RESERVATION_FILE)
+    }
+
+    fn read_presentation_reservation(&self) -> Result<Option<BoardPresentationReservation>> {
+        let path = self.presentation_reservation_path();
+        match fs::read(&path) {
+            Ok(bytes) => {
+                let reservation: BoardPresentationReservation = serde_json::from_slice(&bytes)
+                    .with_context(|| {
+                        format!(
+                            "failed to parse board presentation reservation {}",
+                            path.display()
+                        )
+                    })?;
+                reservation.validate(&path)?;
+                Ok(Some(reservation))
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error).with_context(|| {
+                format!(
+                    "failed to read board presentation reservation {}",
+                    path.display()
+                )
+            }),
+        }
+    }
+
+    fn create_presentation_reservation(
+        &self,
+        reservation: &BoardPresentationReservation,
+    ) -> Result<()> {
+        let path = self.presentation_reservation_path();
+        let bytes = serde_json::to_vec_pretty(reservation)
+            .context("failed to serialize board presentation reservation")?;
+        let mut file = OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(&path)
+            .with_context(|| {
+                format!(
+                    "failed to atomically acquire board presentation reservation {}",
+                    path.display()
+                )
+            })?;
+        if let Err(error) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
+            // If cleanup fails, leave the record in place: a later process
+            // must fail closed rather than risk a duplicate external message.
+            let cleanup = fs::remove_file(&path);
+            return match cleanup {
+                Ok(()) => Err(error).with_context(|| {
+                    format!(
+                        "failed to persist board presentation reservation {}",
+                        path.display()
+                    )
+                }),
+                Err(cleanup_error) => Err(error).context(format!(
+                    "failed to persist board presentation reservation {} and cleanup also failed: {}",
+                    path.display(),
+                    cleanup_error
+                )),
+            };
+        }
+        Ok(())
+    }
+
     /// Load the board, recovering from the last known-good backup when the
     /// primary is missing, malformed, or carries an unsupported schema version.
     ///
@@ -365,8 +480,8 @@ impl BoardStore {
     /// corrupt pair fails closed instead of yielding an empty board. A
     /// recovered state is written back over the primary so the next load sees
     /// a valid file; that rewrite is a restore of already-accepted state, not
-    /// a new mutation, and a failed restore is logged without discarding the
-    /// backup the caller is reading from.
+    /// a new mutation. A failed or unverifiable restore fails closed without
+    /// discarding the backup the caller is reading from.
     pub fn load(&self) -> Result<BoardState> {
         self.load_state("read")
     }
@@ -384,6 +499,7 @@ impl BoardStore {
                     })),
                 "Kanban board recovered from backup but the primary could not be restored"
             );
+            return Err(error).context("failed to restore recovered Kanban board primary");
         }
         Ok(state)
     }
@@ -488,7 +604,18 @@ impl BoardStore {
             if matches!(self.read_primary()?, PrimaryRead::Valid(_)) {
                 return Ok(());
             }
-            self.persist(recovered)
+            self.persist(recovered)?;
+            match self.read_primary()? {
+                PrimaryRead::Valid(_) => Ok(()),
+                PrimaryRead::Missing => bail!(
+                    "restored board primary {} is still missing",
+                    self.path.display()
+                ),
+                PrimaryRead::Unusable(error) => Err(error).context(format!(
+                    "restored board primary {} is not readable",
+                    self.path.display()
+                )),
+            }
         })
     }
 
@@ -655,18 +782,91 @@ impl BoardStore {
         })
     }
 
-    pub fn set_presentation(&self, presentation: BoardPresentation) -> Result<()> {
-        self.mutate("presentation", |state| {
-            if let Some(existing) = state.presentation.as_ref()
-                && existing != &presentation
-            {
+    /// Reserve the one presentation slot before an external message create.
+    /// The reservation is an atomically-created durable record, so it remains
+    /// authoritative even when the board primary is recovered from its prior
+    /// generation. An existing reservation is never treated as stale here:
+    /// callers fail closed until its owner either binds or releases it.
+    pub fn reserve_presentation(
+        &self,
+        reservation: BoardPresentationReservation,
+    ) -> Result<PresentationReservationOutcome> {
+        reservation.validate(&self.presentation_reservation_path())?;
+        self.with_writer_lock(|| {
+            let (state, _) = self.load_with_recovery("presentation-reservation")?;
+            if let Some(existing) = state.presentation {
+                if reservation.matches_presentation(&existing) {
+                    return Ok(PresentationReservationOutcome::AlreadyBound(existing));
+                }
                 bail!(
                     "board presentation is already bound to {}:{}",
                     existing.channel,
                     existing.thread_id
                 );
             }
+            if self.read_presentation_reservation()?.is_some() {
+                bail!("board presentation creation is already reserved; refusing a second message");
+            }
+            self.create_presentation_reservation(&reservation)?;
+            Ok(PresentationReservationOutcome::Acquired)
+        })
+    }
+
+    /// Bind the external message returned to the owner of the durable
+    /// reservation. A failed bind leaves the reservation in place, which is a
+    /// deliberate fail-closed state because the external message may exist.
+    pub fn bind_presentation(&self, owner: &str, presentation: BoardPresentation) -> Result<()> {
+        self.with_writer_lock(|| {
+            let (mut state, _) = self.load_with_recovery("presentation-bind")?;
+            if let Some(existing) = state.presentation {
+                bail!(
+                    "board presentation is already bound to {}:{}",
+                    existing.channel,
+                    existing.thread_id
+                );
+            }
+            let reservation = self
+                .read_presentation_reservation()?
+                .context("no active board presentation reservation to bind")?;
+            if reservation.owner != owner {
+                bail!("board presentation reservation is owned by another process");
+            }
+            if !reservation.matches_presentation(&presentation) {
+                bail!("board presentation binding does not match its reservation");
+            }
+            if presentation.message_id.trim().is_empty() {
+                bail!("board presentation binding has an empty message id");
+            }
             state.presentation = Some(presentation);
+            self.persist(&state)?;
+            if let Err(error) = fs::remove_file(self.presentation_reservation_path()) {
+                return Err(error).with_context(|| {
+                    format!(
+                        "failed to clear board presentation reservation after binding {}",
+                        self.path.display()
+                    )
+                });
+            }
+            Ok(())
+        })
+    }
+
+    /// Release a reservation only when the caller proves it owns the record.
+    /// If cleanup fails, the record remains and future creators fail closed.
+    pub fn release_presentation_reservation(&self, owner: &str) -> Result<()> {
+        self.with_writer_lock(|| {
+            let Some(reservation) = self.read_presentation_reservation()? else {
+                return Ok(());
+            };
+            if reservation.owner != owner {
+                bail!("board presentation reservation is owned by another process");
+            }
+            fs::remove_file(self.presentation_reservation_path()).with_context(|| {
+                format!(
+                    "failed to release board presentation reservation {}",
+                    self.presentation_reservation_path().display()
+                )
+            })?;
             Ok(())
         })
     }
@@ -1423,8 +1623,21 @@ mod tests {
             thread_id: "thread-1".into(),
             message_id: "message-1".into(),
         };
+        let reservation = BoardPresentationReservation {
+            owner: "owner-1".into(),
+            channel: presentation.channel.clone(),
+            channel_alias: presentation.channel_alias.clone(),
+            recipient: presentation.recipient.clone(),
+            thread_id: presentation.thread_id.clone(),
+        };
+        assert_eq!(
+            store
+                .reserve_presentation(reservation)
+                .expect("reserve presentation"),
+            PresentationReservationOutcome::Acquired
+        );
         store
-            .set_presentation(presentation.clone())
+            .bind_presentation("owner-1", presentation.clone())
             .expect("presentation");
         assert_eq!(
             store.presentation().expect("reload"),
@@ -1434,7 +1647,147 @@ mod tests {
             message_id: "message-2".into(),
             ..presentation
         };
-        assert!(store.set_presentation(second).is_err());
+        assert!(store.bind_presentation("owner-1", second).is_err());
+    }
+
+    #[test]
+    fn independent_store_contexts_race_for_one_reservation_and_only_owner_binds() {
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path().to_path_buf();
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let owners = ["owner-a", "owner-b"];
+        let handles: Vec<_> = owners
+            .iter()
+            .map(|owner| {
+                let root = root.clone();
+                let barrier = std::sync::Arc::clone(&barrier);
+                let owner = (*owner).to_string();
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    BoardStore::new(&root).reserve_presentation(BoardPresentationReservation {
+                        owner,
+                        channel: "discord".into(),
+                        channel_alias: "orchestrator".into(),
+                        recipient: "channel-1".into(),
+                        thread_id: "thread-1".into(),
+                    })
+                })
+            })
+            .collect();
+        let results: Vec<_> = handles
+            .into_iter()
+            .map(|handle| handle.join().expect("reservation racer"))
+            .collect();
+
+        assert_eq!(
+            results
+                .iter()
+                .filter(|result| matches!(result, Ok(PresentationReservationOutcome::Acquired)))
+                .count(),
+            1,
+            "exactly one independent store context acquires the durable reservation"
+        );
+        assert_eq!(
+            results.iter().filter(|result| result.is_err()).count(),
+            1,
+            "the losing context must fail closed"
+        );
+
+        let store = BoardStore::new(&root);
+        let owner = store
+            .read_presentation_reservation()
+            .expect("read reservation")
+            .expect("winning reservation")
+            .owner;
+        let presentation = BoardPresentation {
+            channel: "discord".into(),
+            channel_alias: "orchestrator".into(),
+            recipient: "channel-1".into(),
+            thread_id: "thread-1".into(),
+            message_id: "message-1".into(),
+        };
+        assert!(
+            store
+                .bind_presentation("not-the-owner", presentation.clone())
+                .is_err(),
+            "a non-owner cannot bind the external message id"
+        );
+        store
+            .bind_presentation(&owner, presentation.clone())
+            .expect("owner binds presentation");
+        assert_eq!(
+            store.presentation().expect("bound presentation"),
+            Some(presentation)
+        );
+        assert!(
+            store
+                .read_presentation_reservation()
+                .expect("reservation cleanup")
+                .is_none(),
+            "binding clears the reservation after the durable message binding"
+        );
+    }
+
+    #[test]
+    fn stale_presentation_reservation_fails_closed() {
+        let dir = tempdir().expect("tempdir");
+        let store = BoardStore::new(dir.path());
+        let reservation = BoardPresentationReservation {
+            owner: "crashed-process".into(),
+            channel: "discord".into(),
+            channel_alias: "orchestrator".into(),
+            recipient: "channel-1".into(),
+            thread_id: "thread-1".into(),
+        };
+        assert_eq!(
+            store
+                .reserve_presentation(reservation.clone())
+                .expect("initial reservation"),
+            PresentationReservationOutcome::Acquired
+        );
+        assert!(
+            BoardStore::new(dir.path())
+                .reserve_presentation(BoardPresentationReservation {
+                    owner: "new-process".into(),
+                    ..reservation
+                })
+                .is_err(),
+            "a stale reservation must not silently permit a duplicate"
+        );
+    }
+
+    #[test]
+    fn failed_presentation_creation_can_release_only_its_own_reservation() {
+        let dir = tempdir().expect("tempdir");
+        let store = BoardStore::new(dir.path());
+        let reservation = BoardPresentationReservation {
+            owner: "owner-a".into(),
+            channel: "discord".into(),
+            channel_alias: "orchestrator".into(),
+            recipient: "channel-1".into(),
+            thread_id: "thread-1".into(),
+        };
+        store
+            .reserve_presentation(reservation.clone())
+            .expect("initial reservation");
+        assert!(
+            store
+                .release_presentation_reservation("not-the-owner")
+                .is_err(),
+            "a failed create cannot release another owner's reservation"
+        );
+        store
+            .release_presentation_reservation(&reservation.owner)
+            .expect("failed create releases its reservation");
+        assert_eq!(
+            store
+                .reserve_presentation(BoardPresentationReservation {
+                    owner: "owner-b".into(),
+                    ..reservation
+                })
+                .expect("next creator can reserve after release"),
+            PresentationReservationOutcome::Acquired
+        );
     }
 
     fn ready_worker_permissions() -> BoardPermissions {
@@ -1768,8 +2121,18 @@ mod tests {
                 },
             )
             .expect("seed task");
+        let reservation = BoardPresentationReservation {
+            owner: "owner-1".into(),
+            channel: presentation.channel.clone(),
+            channel_alias: presentation.channel_alias.clone(),
+            recipient: presentation.recipient.clone(),
+            thread_id: presentation.thread_id.clone(),
+        };
         store
-            .set_presentation(presentation.clone())
+            .reserve_presentation(reservation)
+            .expect("reserve presentation");
+        store
+            .bind_presentation("owner-1", presentation.clone())
             .expect("bind presentation");
         store
             .add(
@@ -1797,6 +2160,29 @@ mod tests {
         let restored = fs::read(store.path()).expect("recovery restores the primary");
         let restored: BoardState = serde_json::from_slice(&restored).expect("restored board");
         assert_eq!(restored, recovered);
+    }
+
+    #[test]
+    fn recovery_restore_failure_fails_closed_and_preserves_backup() {
+        let dir = tempdir().expect("tempdir");
+        let root = dir.path();
+        let store = BoardStore::new(root);
+        let backup = valid_state_with_task("KEEP");
+        write_state(root, BOARD_BACKUP_FILE, &backup);
+        // The lock path is a directory, so the recovery read succeeds but the
+        // restore cannot acquire the existing writer lock. This is deterministic
+        // and does not rely on filesystem permissions or the test user.
+        fs::create_dir(root.join(BOARD_DIRECTORY).join(BOARD_LOCK_FILE))
+            .expect("lock-path fixture");
+
+        assert!(
+            store.load().is_err(),
+            "recovery must fail when the canonical primary cannot be restored"
+        );
+        let backup_bytes = fs::read(root.join(BOARD_DIRECTORY).join(BOARD_BACKUP_FILE))
+            .expect("backup survives failed restore");
+        let preserved: BoardState = serde_json::from_slice(&backup_bytes).expect("backup parses");
+        assert_eq!(preserved, backup);
     }
 
     #[test]
