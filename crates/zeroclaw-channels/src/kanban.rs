@@ -1309,7 +1309,7 @@ fn parse_discord_subcommand(subcommand: &str, tokens: Vec<String>) -> Result<Dis
             Ok(DiscordTaskCommand::Add(NewTask { id, title, brief }))
         }
         "list" => {
-            let (named, flags) = split_flags(&tokens)?;
+            let (named, flags) = split_flags(&tokens, &["state", "assignee", "mine"])?;
             if !named.is_empty() {
                 bail!("usage: /task list [--state <state>] [--assignee <profile>] [--mine]");
             }
@@ -1335,7 +1335,7 @@ fn parse_discord_subcommand(subcommand: &str, tokens: Vec<String>) -> Result<Dis
                 .with_context(
                     || "task state requires ready, claim, complete, checkoff, block, or unblock",
                 )?;
-            let (named, flags) = split_flags(&tokens[2..])?;
+            let (named, flags) = split_flags(&tokens[2..], &["evidence", "reason"])?;
             if !named.is_empty() {
                 bail!("unexpected task state arguments: {named:?}");
             }
@@ -1351,7 +1351,7 @@ fn parse_discord_subcommand(subcommand: &str, tokens: Vec<String>) -> Result<Dis
 }
 
 fn parse_named_fields(tokens: &[String], names: &[&str]) -> Result<(String, String)> {
-    let (named, flags) = split_flags(tokens)?;
+    let (named, flags) = split_flags(tokens, names)?;
     if !named.is_empty() {
         bail!("task add requires --title and --brief named fields");
     }
@@ -1364,14 +1364,22 @@ fn parse_named_fields(tokens: &[String], names: &[&str]) -> Result<(String, Stri
     Ok((title, brief))
 }
 
-fn split_flags(tokens: &[String]) -> Result<(Vec<String>, Vec<(String, String)>)> {
+fn split_flags(
+    tokens: &[String],
+    allowed_names: &[&str],
+) -> Result<(Vec<String>, Vec<(String, String)>)> {
+    // Check for a value before rejecting an unknown name so malformed flags
+    // keep the established `--name requires a value` diagnostic.
     let mut positional = Vec::new();
     let mut flags = Vec::new();
     let mut index = 0;
     while index < tokens.len() {
         let token = &tokens[index];
         if let Some(name) = token.strip_prefix("--") {
-            if name == "mine" {
+            if name == "mine" && allowed_names.contains(&name) {
+                if flags.iter().any(|(candidate, _)| candidate == name) {
+                    bail!("--{name} may only be provided once");
+                }
                 flags.push((name.to_string(), String::new()));
                 index += 1;
                 continue;
@@ -1379,6 +1387,9 @@ fn split_flags(tokens: &[String]) -> Result<(Vec<String>, Vec<(String, String)>)
             let value = tokens
                 .get(index + 1)
                 .with_context(|| format!("--{name} requires a value"))?;
+            if !allowed_names.contains(&name) {
+                bail!("unknown task flag `--{name}`");
+            }
             flags.push((name.to_string(), value.clone()));
             index += 2;
         } else {
@@ -1610,6 +1621,42 @@ mod tests {
         );
         assert!(parse_discord_command("/task state WPK-3 complete").is_some());
         assert!(parse_discord_command("hello").is_none());
+    }
+
+    #[test]
+    fn discord_parser_rejects_unknown_flags_for_every_subcommand() {
+        for command in [
+            "/task add WPK-UNKNOWN --title title --brief brief --unexpected value",
+            "/task list --unexpected value",
+            "/task state WPK-UNKNOWN ready --unexpected value",
+        ] {
+            let error = parse_discord_command(command)
+                .expect("/task command is reserved")
+                .expect_err("unknown flags must be rejected");
+            assert!(
+                error
+                    .to_string()
+                    .contains("unknown task flag `--unexpected`"),
+                "unexpected parser error for {command}: {error:#}"
+            );
+        }
+    }
+
+    #[test]
+    fn discord_parser_reports_missing_values_for_unknown_flags() {
+        for command in [
+            "/task add WPK-UNKNOWN --title title --brief brief --unexpected",
+            "/task list --unexpected",
+            "/task state WPK-UNKNOWN ready --unexpected",
+        ] {
+            let error = parse_discord_command(command)
+                .expect("/task command is reserved")
+                .expect_err("an unknown flag without a value must be rejected");
+            assert!(
+                error.to_string().contains("--unexpected requires a value"),
+                "unexpected parser error for {command}: {error:#}"
+            );
+        }
     }
 
     #[test]

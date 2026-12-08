@@ -6319,14 +6319,11 @@ async fn refresh_kanban_presentation(
             }
         }
         Err(error) => {
-            log_kanban_presentation_error(ctx, error, "Kanban board message creation failed");
-            if let Err(release_error) = store.release_presentation_reservation(&owner) {
-                log_kanban_presentation_error(
-                    ctx,
-                    release_error,
-                    "Kanban board presentation reservation cleanup failed",
-                );
-            }
+            log_kanban_presentation_error(
+                ctx,
+                error,
+                "Kanban board message creation failed; presentation reservation intentionally retained for operator reconciliation",
+            );
         }
     }
 }
@@ -26554,6 +26551,7 @@ api_key = "anthropic-key"
         pub(super) sent: tokio::sync::Mutex<Vec<SendMessage>>,
         pub(super) editable_creates: tokio::sync::Mutex<Vec<SendMessage>>,
         pub(super) editable_updates: tokio::sync::Mutex<Vec<(String, String, String)>>,
+        pub(super) editable_create_attempts: AtomicUsize,
         editable_creates_fail: bool,
         editable_create_gate: Option<Arc<EditableCreateGate>>,
     }
@@ -26611,6 +26609,7 @@ api_key = "anthropic-key"
         }
 
         async fn send_editable(&self, message: &SendMessage) -> anyhow::Result<Option<String>> {
+            self.editable_create_attempts.fetch_add(1, Ordering::AcqRel);
             if self.editable_creates_fail {
                 anyhow::bail!("synthetic editable create failure");
             }
@@ -59755,6 +59754,7 @@ mod channel_purpose_tests {
 mod kanban_route_tests {
     use super::*;
     use crate::orchestrator::tests::{EditableRecordingChannel, router_test_ctx};
+    use std::sync::atomic::Ordering;
     use tempfile::TempDir;
 
     // These drive `handle_runtime_command_for_delivery`, the production
@@ -60071,6 +60071,64 @@ mod kanban_route_tests {
     }
 
     #[tokio::test]
+    async fn unknown_task_flags_are_rejected_before_board_mutation() {
+        let dir = TempDir::new().unwrap();
+        let ctx = kanban_route_ctx(dir.path(), "orchestrator", ORCHESTRATOR_CAPS);
+        let channel = Arc::new(EditableRecordingChannel::default());
+        let target: Arc<dyn Channel> = channel.clone();
+        let store = crate::kanban::BoardStore::new(dir.path());
+        let permissions = crate::kanban::BoardPermissions::from_capabilities(
+            ORCHESTRATOR_CAPS.iter().map(|cap| (*cap).to_string()),
+        );
+        store
+            .add(
+                "orchestrator",
+                &permissions,
+                crate::kanban::NewTask {
+                    id: "WPK-UNKNOWN-STATE".into(),
+                    title: "unchanged".into(),
+                    brief: "parser failure must not transition it".into(),
+                },
+            )
+            .expect("seed task");
+
+        for (id, command) in [
+            (
+                "discord_msg_unknown_add",
+                "/task add WPK-UNKNOWN-ADD --title title --brief brief --unexpected value",
+            ),
+            ("discord_msg_unknown_list", "/task list --unexpected value"),
+            (
+                "discord_msg_unknown_state",
+                "/task state WPK-UNKNOWN-STATE ready --unexpected value",
+            ),
+        ] {
+            let mut msg = kanban_route_message(command, "thread-unknown");
+            msg.id = id.into();
+            assert!(
+                handle_runtime_command_for_delivery(&ctx, &msg, Some(&target), &msg.id).await,
+                "{command} must remain intercepted"
+            );
+        }
+
+        let state = store.load().expect("board after parser failures");
+        assert_eq!(state.tasks.len(), 1, "no rejected command may add a task");
+        assert_eq!(
+            state
+                .tasks
+                .get("WPK-UNKNOWN-STATE")
+                .expect("seed task")
+                .state,
+            crate::kanban::TaskState::Backlog,
+            "a rejected state command must not transition the task"
+        );
+        assert!(
+            channel.editable_creates.lock().await.is_empty(),
+            "rejected commands must not refresh or create the board presentation"
+        );
+    }
+
+    #[tokio::test]
     async fn task_route_binds_the_board_to_its_own_thread_only() {
         let dir = TempDir::new().unwrap();
         let ctx = kanban_route_ctx(dir.path(), "orchestrator", ORCHESTRATOR_CAPS);
@@ -60190,7 +60248,7 @@ mod kanban_route_tests {
     }
 
     #[tokio::test]
-    async fn task_route_survives_an_editable_create_failure() {
+    async fn task_route_retains_reservation_after_ambiguous_editable_create_failure() {
         let dir = TempDir::new().unwrap();
         let ctx = kanban_route_ctx(dir.path(), "orchestrator", ORCHESTRATOR_CAPS);
         let channel = Arc::new(EditableRecordingChannel::failing_creates());
@@ -60210,7 +60268,42 @@ mod kanban_route_tests {
         assert_eq!(
             store.presentation().expect("presentation"),
             None,
-            "a failed create must not bind a presentation id"
+            "an ambiguous create failure must not bind a presentation id"
+        );
+        let mut second = kanban_route_message(
+            "/task add WPK-CREATE-FAIL-2 --title \"t2\" --brief \"b2\"",
+            "thread-fail",
+        );
+        second.id = "discord_msg_2".into();
+        assert!(
+            handle_runtime_command_for_delivery(&ctx, &second, Some(&target), &second.id).await,
+            "the later command must still be intercepted"
+        );
+        assert_eq!(
+            channel.editable_create_attempts.load(Ordering::Acquire),
+            1,
+            "an ambiguous create failure retains the reservation and prevents a second external create"
+        );
+        assert_eq!(
+            store
+                .load()
+                .expect("board after second command")
+                .tasks
+                .len(),
+            2,
+            "the later accepted mutation must not be rolled back by the retained reservation"
+        );
+        assert!(
+            store
+                .reserve_presentation(crate::kanban::BoardPresentationReservation {
+                    owner: "later-owner".into(),
+                    channel: "discord".into(),
+                    channel_alias: "orchestrator".into(),
+                    recipient: "channel-100".into(),
+                    thread_id: "thread-fail".into(),
+                })
+                .is_err(),
+            "the ambiguous failure must leave the durable reservation in place"
         );
         let replies = channel.sent.lock().await;
         assert!(
