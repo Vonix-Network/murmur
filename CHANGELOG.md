@@ -39,12 +39,17 @@ and changelog discipline.
 
 - **Kanban engine** (`crates/zeroclaw-channels/kanban.rs`): boards, autonomous
   task claims, evidence-gated completion, and cross-profile check-off — a
-  profile that completes work never verifies its own.
+  profile that completes work never verifies its own. Board read-modify-write
+  mutations serialize across threads and processes; the first editable Discord
+  board message uses a durable cross-process reservation; schema-version
+  validation guards the board file with a bounded backup/recovery path.
 - **Agent-team orchestrator** (`crates/zeroclaw-channels/orchestrator/mod.rs`):
   bounded delegation packets, candidate pins, worker lifecycles, rescue and
   recovery, route-identity gates.
-- **Task CLI** (`src/task_cli.rs`) with daemon hooks and the API channel
-  surface (`crates/zeroclaw-api`).
+- **Task CLI** (`src/task_cli.rs`, `zeroclaw task` verb dispatch) with daemon
+  hooks and the API channel surface (`crates/zeroclaw-api`). Discord handles
+  reserved `/task` commands before enrichment; unquoted flags are handled
+  explicitly.
 - **Skills library: 357 skills** (`skills/murmur/`): 343 verbatim carries from
   the Hermes and ZeroClaw source trees + 14 merged expert skills, written
   reference-based (lean router + deep `references/`, 100.0% containment).
