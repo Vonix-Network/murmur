@@ -106,6 +106,11 @@ remains the ZeroClaw runtime (v0.9.0); Murmur is the product layered on it.
 
 ### Unreleased / planned
 
+- Guided setup (`zeroclaw init` wizard) — users never hand-edit configs.
+- Providers & API keys management from both the web UI and the CLI (masked
+  key entry, live route testing).
+- Full endpoint support for custom providers: Chat Completions, Responses,
+  **and Messages** wire protocols.
 - Muse Ember (TokenHarbor) final review of the merged library.
 - Deployment service start with web UI + terminal verification.
 - Murmur website — high-fidelity animated site driven by the murmuration logo.
