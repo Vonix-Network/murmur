@@ -35,102 +35,64 @@ The platform formerly built directly on the ZeroClaw runtime becomes the
 **Murmur 1.0.0** package with its own identity, logo, Discord, skills library,
 and changelog discipline.
 
-### In progress (toward 1.0.0)
+### Added
 
-- **Best-of-three engine merge**: Oh My Pi (MIT) edit engine + 67 builtins and
-  NemoClaw (Apache-2.0) OpenShell sandboxing consolidated into the ZeroClaw
-  kernel — the optimal performant worker engines (ADR-0001).
-- Guided setup (`zeroclaw init`), UI+CLI provider/key management, and the
-  Messages wire protocol alongside Chat Completions and Responses.
-- Muse Ember (TokenHarbor) final review; deployment service start + verification;
-  guides; the animated murmuration website.
-- GitHub open-source readiness: license/attribution audit, secret sweep of
-  tracked files and history, and the public/internal skills split decision.
-
-### Completed on the road to 1.0.0
-
-- **Package identity: Murmur 1.0.0 (identity only — release pending).** New name, murmuration logo
-  (`assets/brand/murmur-logo.jpeg`), `VERSION` markers in the repo and the
-  deployment home. The GitHub repository was renamed
-  `Vonix-Network/vonix-agent-team` → `Vonix-Network/murmur`; old URLs redirect.
-- **Merged skills library (357 skills).** 344 skills carried verbatim from the
-  Hermes and ZeroClaw source trees (frontmatter normalised, provenance comment
-  with source path + SHA-256 per skill) plus 14 expert merged skills built from
-  21 overlapping sources. Load-tested: **357/357 skills load with zero skips**
-  on the ZeroClaw runtime.
-- **The 14 merged skills.** `code-reviewer`, `zeroclaw-simplify-review`,
-  `auto-coder`, `git-assistant`, `web-researcher`, `doc-writer`,
-  `discord-moderator`, `email-responder`, `data-analyst`, `sql-executor`,
-  `knowledge-base`, `multi-agent-router`, `self-improving-agent`,
-  `x-twitter-scraper`. Verbatim coverage 85.5–99.0% per cluster against full
-  source file sets; every cluster above the 70% gate; fence-parity clean.
-- **Review chain.** Luna (GPT-5.6 Luna via Codex) ran the Phase 2 A/B scoring
-  and the Phase 3 full review; every Phase 3 redo order was applied from source
-  verbatim and mechanically verified (0 failures). The final review gate is
-  **Muse Ember (TokenHarbor)**, pending the TokenHarbor credential.
-- **Merge tooling, committed for reproducibility** under `docs/skills-merge/tools/`:
-  inventory, clustering, conversion, verbatim coverage, secrets scan, redaction,
-  packet builder, route-pinned merge runner, scoring. Pipeline scripts were used
-  with route identity gates (`g0i/deepseek-v4.1-flash`, marker-verified) so no
-  merge ran on an unverified provider route.
-- **Evidence documents** in `docs/skills-merge/`: `SKILLS-INVENTORY.md`
-  (538 sources → 381 canonical → 21 cluster members), `SKILLS-COVERAGE.md`,
-  `SKILLS-CONFLICTS.md` (7 clusters' unresolved contradictions preserved
-  verbatim for operator decision), `phase3-fixes.json`,
-  `phase3-verification.json`, Luna verdicts.
-- **Public Murmur Discord** (guild `1568612025641341148`): roles
-  (Murmur Owner, Flock Lead, Agent, Contributor, Murmuration), the MURMUR HQ /
-  THE FLOCK / SKILLS LIBRARY / DEVELOPMENT categories and channels, guild icon
-  set to the logo, and 12 verified content embeds. Private infrastructure
-  details are deliberately excluded from public surfaces.
-- **Kanban workflow** (public channel `#kanban-tasks` + board): tasks are
-  posted, claimed autonomously by a profile, completed **with evidence**, and
-  checked off by a different profile than the one that completed them.
+- **Kanban engine** (`crates/zeroclaw-channels/kanban.rs`): boards, autonomous
+  task claims, evidence-gated completion, and cross-profile check-off — a
+  profile that completes work never verifies its own.
+- **Agent-team orchestrator** (`crates/zeroclaw-channels/orchestrator/mod.rs`):
+  bounded delegation packets, candidate pins, worker lifecycles, rescue and
+  recovery, route-identity gates.
+- **Task CLI** (`src/task_cli.rs`) with daemon hooks and the API channel
+  surface (`crates/zeroclaw-api`).
+- **Skills library: 357 skills** (`skills/murmur/`): 343 verbatim carries from
+  the Hermes and ZeroClaw source trees + 14 merged expert skills, written
+  reference-based (lean router + deep `references/`, 100.0% containment).
+- **Agent-team personas and deployment example** (`examples/vonix-agent-team/`):
+  orchestrator, builder, deepseek-worker, reviewer, researcher, ops.
+- **System test harness** (`tests/system/vonix_agent_team_harness.rs`).
+- **Multi-language CLI strings** (en, es, fr, ja, zh-CN) for the new commands.
+- **Murmur identity**: package name and logo (`assets/brand/murmur-logo.jpeg`),
+  `VERSION` markers, public Discord build, issue templates, fork notice.
+- **Merge tooling and evidence** (`docs/skills-merge/`): inventory (538 → 381
+  canonical), coverage and conflicts reports, ADR-0001, the reference-based
+  skills doctrine, and the reproducible pipeline in `tools/`.
+- Discord channel behavior updates (`zeroclaw-channels/discord`).
+- (In progress) Guided setup (`zeroclaw init`), provider & key management in
+  UI + CLI, and the **Messages** wire protocol beside Chat Completions and
+  Responses.
 
 ### Changed
 
 - **Deployment home** `~/.zeroclaw-vonix` → `~/.murmur`; bundle path
-  `skills/vonix-merged` → `skills/murmur` (repo) and
-  `shared/skills/murmur` (deployment). All agent profiles repointed.
-- **Primary model route** set to TokenHarbor (`glm-5.3-flash`, OpenAI-compatible)
-  for all agents with g0i as automatic fallback. The TokenHarbor credential is
-  entered by the owner through a masked prompt and is never stored in the repo.
+  `skills/vonix-merged` → `skills/murmur`; all agent profiles repointed.
+- **Primary model route** moved to TokenHarbor (`glm-5.3-flash`,
+  OpenAI-compatible) for all agents, with g0i as automatic fallback. The
+  TokenHarbor credential is entered by the owner through a masked prompt and
+  is never stored in the repo.
 - **The Murmur Discord is the public server.** Development status is public;
   the runtime deployment stays on private infrastructure.
-- **Branch layout** simplified: `main` is the only release branch (former
-  `vonix-agent-team-build` / `vonix-agent-team-final` branches contained and
-  deleted).
+- **Branch layout** simplified: `main` is the only release branch.
 
 ### Fixed
 
-- Category-root skills in the conversion no longer swallow sibling skills
-  (23 category-root manifests handled; bundle verified flat — no nested
-  manifests).
-- Flow-style YAML tags now convert to proper list form.
-- Broken markdown links that made the ZeroClaw loader fail closed were repaired
-  (`research-paper-writing` relative targets, one example placeholder in
-  `github-readme-documentation`), each documented in the skill's provenance.
-- One real credential-like value found in a source skill (captured Pterodactyl
-  panel DB password) was redacted and flagged per the secrets rule instead of
-  being carried.
+- Category-root skills no longer swallow sibling skills during conversion
+  (23 category-root manifests handled; bundle verified flat).
+- Flow-style YAML tags convert to proper list form.
+- Broken markdown links that made the ZeroClaw loader fail closed were
+  repaired (`research-paper-writing` relative targets; one example placeholder
+  in `github-readme-documentation`), each documented in provenance.
+- Reference-splitter slug collisions (duplicate headings across merged
+  sources) now dedupe instead of overwriting.
+- One real credential-like value found in a source skill was redacted and
+  flagged per the secrets rule instead of being carried.
 
 ### Security
 
-- Secrets scan over the whole bundle: 15 flags triaged — 1 real credential-like
-  value redacted, the remainder documented as placeholders/test sentinels.
+- Secrets scan across the whole bundle: 15 flags triaged — 1 real
+  credential-like value redacted, the rest documented placeholders/sentinels.
   No credentials, tokens, or private data are carried into the library.
-- Public Discord surfaces audited for private-IP leakage; all private addresses
-  scrubbed and verified by read-back.
-
-### Unreleased / planned
-
-- Guided setup (`zeroclaw init` wizard) — users never hand-edit configs.
-- Providers & API keys management from both the web UI and the CLI (masked
-  key entry, live route testing).
-- Full endpoint support for custom providers: Chat Completions, Responses,
-  **and Messages** wire protocols.
-- Muse Ember (TokenHarbor) final review of the merged library.
-- Deployment service start with web UI + terminal verification.
-- Murmur website — high-fidelity animated site driven by the murmuration logo.
+- Public Discord surfaces audited for private-infrastructure leakage; all
+  private addresses scrubbed and verified by read-back.
 
 [Unreleased]: https://github.com/Vonix-Network/murmur/compare/master...main
