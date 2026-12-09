@@ -1,0 +1,14 @@
+<!-- part of the murmur merged skill 'discord-moderator' (cluster OC8); extracted verbatim from the merged body for on-demand loading -->
+
+## Discord guild migration and orphaned ticket reconciliation
+
+Use this workflow when changing Venary's configured Discord guild or when old-guild ticket channels cannot be recovered.
+
+1. Before a guild switch, inventory every guild-scoped Discord snowflake in live configuration, `discord_settings`, ticket-panel rows, source defaults/callers, and related feature tables. Cover recurring publish destinations, ticket panel/category/transcript destinations, TempVoice creator/category IDs, moderation trap/log channels, role IDs, and application destinations when present. Discover the actual schema first; do not assume column names or that configuration-only changes cover database rows.
+2. Preserve each literal ID and resolve it with the live Venary bot. Record the resolved guild, channel/role type, and configured-guild match; names are hints, never identity. Classify each reference as valid in the new guild, missing, or still attached to the old guild. Do not silently delete stale values or create replacement Discord objects until the owner has specified the needed setup and authorized those effects.
+3. After the switch, re-inventory and read back the persistent values and verify required target channels/roles and bot permissions. A valid new guild ID or active service alone does not prove that ticket creation, transcript delivery, auto-publishing, or other guild features are configured.
+4. For legacy tickets, enumerate non-closed database rows using live-discovered schema, then resolve each channel in the configured guild. Select only tickets whose channel is demonstrably unavailable there; leave any resolving ticket untouched. Before closure, inspect pending/ambiguous outbound delivery state and create a restricted backup of exactly the selected rows. If any delivery is pending or unknown, stop and reconcile it first.
+5. Close selected tickets through the module's canonical lifecycle helper, not direct SQL, with an explicit migration reason. Unless separately requested, disable user notification and channel deletion. Inspect the current helper signature and options before calling it; do not assume a route's behavior from its name.
+6. Read back every selected row's status, close metadata, reconciliation state, transcript path, and aggregate active-ticket count. If the lifecycle commits closure but reports `partial_close` because the channel or transcript destination is unavailable, report that residual plainly: closure is complete, transcript recovery/logging is not. Do not claim archival or transcript recovery, and preserve an effect record plus the rollback preimage.
+
+Keep guild migration setup, ticket closure, transcript recovery, and service activation as distinct outcomes; never let success in one stand in for another.

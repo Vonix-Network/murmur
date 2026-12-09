@@ -1,0 +1,8 @@
+<!-- part of the murmur merged skill 'multi-agent-router' (cluster OC13); extracted verbatim from the merged body for on-demand loading -->
+
+## Responses and cache preflight
+
+1. Recheck `terminal(command="codex --version; codex exec --help", timeout=20)` before choosing flags. For an owner-authorized custom provider using environment-key auth, inspect only nonsecret provider metadata and explicitly set its supported `wire_api = "responses"`; reference the approved environment key, never copy its value into config or argv. Preserve default-provider parity unless the packet explicitly selects a custom route.
+2. Use a disposable synthetic workspace and the same installed binary, provider, model and reasoning selection intended for real work. Run a small `codex exec` assignment that creates a harmless source file, executes it and returns a fixed marker. Capture JSON events and use `-o` for the parent-owned final message; do not give the worker that same output path.
+3. Verify the emitted endpoint through an approved loopback capture or sanitized request trace. Record method, path, requested model and response status only; never log authorization, bodies or protected prompts. A live `/responses` request plus a successful tool execution is stronger evidence than a config value or banner. Keep any capture forwarder restricted to the pinned approved destination and synthetic probe.
+4. Read the generated source and actual command result, validate the final marker and inspect the client's raw usage schema. Record cached input separately from fresh input without adding a cached subset twice. A successful Codex route proves that route only; it does not repair another client's constructor or establish a historical billing cause.

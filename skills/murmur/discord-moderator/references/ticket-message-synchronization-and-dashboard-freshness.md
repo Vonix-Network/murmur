@@ -1,0 +1,5 @@
+<!-- part of the murmur merged skill 'discord-moderator' (cluster OC8); extracted verbatim from the merged body for on-demand loading -->
+
+## Ticket message synchronization and dashboard freshness
+
+For ticket conversation changes, treat gateway capture, historical/recovery reconciliation, persistence integrity, and dashboard freshness as separate acceptance gates. A registered `messageCreate` listener, a manual Sync endpoint, or an `active` service state is not proof of automatic synchronization. Require startup backfill for active tickets, bounded recent reconciliation without a hole-prone last-ID-only cursor, lifecycle-bound idempotent inserts, own-bot/opening-only exclusions, metadata-only message preservation, coalesced dashboard polling, and a live Discord-ID-to-database parity check. Keep a fresh post-deploy third-party message as a separate gate; never create one in a customer ticket without disposable-channel or explicit test-post authority. Use `references/ticket-message-sync.md` for the implementation and verification matrix.

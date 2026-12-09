@@ -1,0 +1,14 @@
+<!-- part of the murmur merged skill 'discord-moderator' (cluster OC8); extracted verbatim from the merged body for on-demand loading -->
+
+## Validated deployment sequence
+
+1. Bind the exact accepted candidate pin and independent verdict immediately before mutation. Recompute every scoped source hash; reject a moving or mismatched tree.
+2. Inspect the live unit and topology. If the unit runs from `/var/www/VenaryService` directly, treat it as a dirty editable runtime tree and preserve the prior deployed lineage separately. Do not present a post-edit copy as the old rollback source.
+3. Create a fresh PostgreSQL custom-format backup without printing the connection value. Verify it with `pg_restore --list`. Preserve a prior backend release archive and a prior static archive as rollback handles.
+4. Build the admin frontend in an isolated copy. Never run a build that writes directly into the nginx-served `admin-mui/dist`; the build itself is a public effect and can destroy the prior static rollback point.
+5. Hash the isolated artifact, atomically swap only the static root on the same filesystem, and read back every staged file hash. Preserve the pre-swap directory.
+6. Restart the service only after the static swap and rollback artifacts are verified. Migrations apply through the canonical boot runner; verify the migration ledger, target tables/columns, service PID/start time, active/running state, zero restarts, current-window startup logs, and `nginx -t`.
+7. Verify the public edge, not only local files: fetch the homepage, parse candidate JS/CSS assets, fetch each exact asset with `curl --compressed`, and compare public bytes/SHA-256 to the active local files. Verify the unauthenticated ticket route returns its expected 401.
+8. Verify Discord without synthetic customer messages. A bounded REST-only bot probe is preferable to opening a second gateway session: read `/users/@me`, guild roles/member/channels, compute `Manage Webhooks` from role/channel overwrites, and report counts only. Keep tokens in-process and never print them.
+9. When startup provisions webhooks, read the database rows without exposing ciphertext and compare each stored webhook ID against `GET /channels/:id/webhooks`. Verify channel match, bot ownership, expected name, non-empty encrypted ciphertext, and no surplus same-name bot-owned webhooks. This is provisioning proof, not proof that an authenticated admin reply rendered correctly.
+10. Run final database integrity checks: ledger count, non-null/distinct Discord IDs, duplicate-ID groups, message statuses, webhook rows, lease rows, and active-channel count. Record all handles in a deployment record. Keep admin send, customer open/reply/close, lifecycle, and customer realtime user paths explicitly unverified unless exercised with an authorized disposable/test identity.
