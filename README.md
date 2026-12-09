@@ -17,6 +17,13 @@
   <a href="https://www.zeroclaw.com/discord"><img src="https://img.shields.io/badge/Discord-join-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
 </p>
 
+---
+
+> **Fork notice:** Murmur is built on the [ZeroClaw](https://github.com/zeroclaw-labs/zeroclaw)
+> runtime (MIT OR Apache-2.0) and carries its skill-contract conventions. Murmur-specific
+> changes are documented in `CHANGELOG.md` under the Murmur 1.0.0 entry and later.
+
+
 <p align="center">
   <a href="https://www.zeroclaw.com">Website</a> ·
   <a href="https://docs.zeroclaw.com/master/en/introduction.html">Docs</a> ·
