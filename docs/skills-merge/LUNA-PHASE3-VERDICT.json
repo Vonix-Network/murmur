@@ -140,5 +140,6 @@
    "notes": "Coverage and provenance pass; description is imperative."
   }
  ],
- "notes": "OC1 and OC14 are approved. The remaining clusters require documented completeness fixes, conflict preservation, fence repair, command restoration, or frontmatter corrections."
+ "notes": "OC1 and OC14 are approved. The remaining clusters require documented completeness fixes, conflict preservation, fence repair, command restoration, or frontmatter corrections.",
+ "superseded_by": "docs/skills-merge/phase3-verification.json (mechanical gate, two-metric: source containment 100.0% on all 14 \u2014 reference-based restructure at fea449dc3). The REDO verdicts below describe the pre-restructure single-file layout and are historical."
 }

@@ -142,7 +142,7 @@ as an HTML comment directly under the frontmatter.
 | architecture-diagram | creative | 5830 | Dark-themed SVG architecture/cloud/infra diagrams as HTML. |
 | ascii-art | creative | 10552 | ASCII art: pyfiglet, cowsay, boxes, image-to-ascii. |
 | ascii-video | creative | 15011 | ASCII video: convert video/audio to colored ASCII MP4/GIF. |
-| baoyu-infographic | creative | 10490 | Infographics: 21 layouts x 21 styles (信息图, 可视化). |
+| baoyu-infographic | creative | 10490 | Infographics: 14 layouts x 14 styles (信息图, 可视化). |
 | blender-mcp | creative | 4160 | Control Blender directly from Hermes via socket connection to the blender-mcp addon. Create 3D objects, materials, animations, and run arbitrary Blender Python (bpy) code. Use when |
 | claude-design | creative | 15822 | Design one-off HTML artifacts (landing, deck, prototype). |
 | comfyui | creative | 1817 | Generate media with ComfyUI; use for local/cloud setup, workflow JSON, images, video, audio, 3D, and artifact verification. |
@@ -152,10 +152,10 @@ as an HTML comment directly under the frontmatter.
 | ground-up-web-rebuild | creative | 18769 | Use when a user asks for a ground-up web rebuild. |
 | humanizer | creative | 7806 | Humanize text: strip AI-isms and add real voice. |
 | layered-canvas-animation | creative | 9123 | Build stacked canvas/WebGL scenes that stay smooth. |
-| manim-video | creative | 12157 | Manim CE animations: 3Blue1Brown math/algo videos. |
+| manim-video | creative | 11457 | Manim CE animations: 3Blue1Brown math/algo videos. |
 | modern-wiki-architecture | creative | 40381 | Use when building or upgrading a wiki/docs site. |
 | p5js | creative | 1716 | Create p5.js creative-coding sketches; use for generative art, interaction, WebGL, shaders, animation, and export. |
-| playable-catalog-prototype | creative | 21491 | Use for exact-count catalogs plus a playable prototype. |
+| playable-catalog-prototype | creative | 14491 | Use for exact-count catalogs plus a playable prototype. |
 | popular-web-designs | creative | 9830 | 54 real design systems (Stripe, Linear, Vercel) as HTML/CSS. |
 | premium-web-ui-pass | creative | 30333 | Use when a site must look premium, not templated. |
 | pretext | creative | 13959 | Build creative browser demos with DOM-free text layout. |
@@ -167,7 +167,7 @@ as an HTML comment directly under the frontmatter.
 | web-design-from-reference | creative | 18037 | Design responsive sites from visual references. |
 | jupyter-live-kernel | data-science | 5285 | Iterative Python via live Jupyter kernel (hamelnb). |
 | impeccable | design | 13489 | Use when the user wants to design, redesign, shape, critique, audit, polish, simplify, harden, animate, or otherwise improve a frontend interface: websites, landing pages, dashboar |
-| professional-dashboard-designer | design | 21540 | Design enterprise dashboards; use for SaaS/admin CRUD, analytics, MUI, Next/Vite, responsive UX, and visual QA. |
+| professional-dashboard-designer | design | 14540 | Design enterprise dashboards; use for SaaS/admin CRUD, analytics, MUI, Next/Vite, responsive UX, and visual QA. |
 | unslop | design | 32059 | Turns vibecoded, AI-looking UI into a designed interface with its own character. Finds a direction from the product itself, then fixes spacing, color, icons, copy, type, layout, de |
 | cloudflare-dns-operations | devops | 16460 | Evidence-gated Cloudflare DNS operations for Vonix domains, including IPv4-forced API access, Minecraft DNS-only A/SRV cutovers, wildcard behavior, public propagation checks, and v |
 | drive-modpack-pterodactyl | devops | 14117 | Use when a Drive/archive URL is supplied for a Minecraft modpack install or update on Pterodactyl. |
@@ -187,7 +187,7 @@ as an HTML comment directly under the frontmatter.
 | postgres-db-operations | devops | 19450 | Use when operating Postgres on the Vonix VPS. |
 | pre-decommission-source-reconciliation | devops | 13487 | Use before deleting or decommissioning a source tree. |
 | production-deployment-operations | devops | 68984 | Audit production deployments for systemd/container hardening, secrets, health/readiness, reverse proxies, Postgres roles/RLS, backups/restore, observability, rate limiting, non-roo |
-| production-static-artifact-publishing | devops | 24221 | Publish static websites, architecture, orchestration, and operator-facing artifacts to production safely with rollback, explicit webserver allowlists, security containment, live HT |
+| production-static-artifact-publishing | devops | 24214 | Publish static websites, architecture, orchestration, and operator-facing artifacts to production safely with rollback, explicit webserver allowlists, security containment, live HT |
 | pterodactyl-crosspanel-full-migration | devops | 5710 | Full Minecraft/Pterodactyl install copy across panels (TGH↔Kinetic) via SFTP + local staging — identity map, copy-only source, Java yolk flip, hash gates, Discord downtime, DNS blo |
 | pterodactyl-game-server-ops | devops | 67619 | Operate Minecraft servers through Pterodactyl; use for health, crashes, console, restarts, files, deploys, and fleet work. |
 | recurring-job-runs | devops | 24898 | Use when a scheduled job silently no-ops or floods. |
@@ -255,14 +255,14 @@ as an HTML comment directly under the frontmatter.
 | skill-cache-cost-optimization | hermes | 8449 | Cut Anthropic cache-write/cache-read cost in Hermes skills by moving bulk to references/, trimming frontmatter descriptions, stabilizing the context prefix. Use for expensive sessi |
 | skill-library-curation | hermes | 16952 | Use when curating skills, memory, or profile guidance. |
 | support-agent-knowledge-base-training | hermes | 29434 | Train a support bot on a corpus; ship verified KB zips. |
-| third-party-agent-adoption-review | hermes | 32119 | Use when studying agent stacks or plugins for adoption. |
+| third-party-agent-adoption-review | hermes | 31419 | Use when studying agent stacks or plugins for adoption. |
 | three-stage-orchestration | hermes | 3483 | Use for Luna→Grok→Luna workflow. Plan, advise, execute. |
 | verified-command-procedures | hermes | 8367 | Use for reusable commands and CLI how-tos. Verify first. |
 | hermes-desktop-plugins | hermes-desktop-plugins | 8882 | Write desktop app plugins that add UI panes and commands. |
 | hermes-model-builder | hermes-model-builder | 9201 | Orchestrate and independently verify numeric Python-built GeckoLib creature iterations, preserving approved assets and the best render. |
 | hermes-profile-migration | hermes-profile-migration | 15144 | Use when moving a Hermes profile between hosts. |
 | hermes-themes | hermes-themes | 7152 | Author a Hermes color theme that skins every surface. |
-| java-development | java-development | 2184 | Expert in advanced Java development and Minecraft mod and server plugin development |
+| java-development | java-development | 1484 | Expert in advanced Java development and Minecraft mod and server plugin development |
 | kraken-trader-persona | kraken-trader-persona | 1926 | Define the KrakenCLIAgent trader persona; use for tick decisions, risk discipline, execution constraints, and untrusted market input. |
 | kraken-trader-tick | kraken-trader-tick | 14024 | Handle exactly one Kraken trading decision from a kraken-watcher tick-request: request/snapshot, research, Opus 4.7 once, risk gates, paper/live KrakenCLIAgent, reflection, Discord |
 | gif-search | media | 2720 | Search/download GIFs from Tenor via curl + jq. |
@@ -270,7 +270,7 @@ as an HTML comment directly under the frontmatter.
 | songsee | media | 2336 | Audio spectrograms/features (mel, chroma, MFCC) via CLI. |
 | youtube-content | media | 4377 | YouTube transcripts to summaries, threads, blogs. |
 | blockbench-mcp-modeling | minecraft | 30347 | Build high-quality Minecraft / GeckoLib / Bedrock models, textures and animations in Blockbench through the BlockbenchMCP server (the mcp__blockbench__* tools). Use whenever the us |
-| dolphin-texture-pack-material-pass | minecraft | 10217 | Use when retexturing a Dolphin HD texture pack. |
+| dolphin-texture-pack-material-pass | minecraft | 10147 | Use when retexturing a Dolphin HD texture pack. |
 | headless-forge-client-boot-gate | minecraft | 42501 | Use when verifying Forge mods on the real client path. |
 | hytale-plugin-development | minecraft | 34835 | Use for Hytale server plugin builds, ports, and releases. |
 | minecraft | minecraft | 9551 | Plan, build, troubleshoot, and optimize Minecraft worlds, commands, redstone, mods, and servers without mixing Java and Bedrock advice. |
@@ -290,10 +290,10 @@ as an HTML comment directly under the frontmatter.
 | minecraft-quest-book-authoring | minecraft | 8929 | Use when authoring a pack's FTB Quests book. |
 | minecraft-render-attribution | minecraft | 3793 | Use when visual cause is disputed. Prove render ownership. |
 | minecraft-runtime-bug-investigation | minecraft | 99963 | Diagnose modded Minecraft runtime and stall defects. |
-| minecraft-server-mod-client-safety | minecraft | 21826 | Use when a server mod touches the client or client-loaded content — screens, GUIs, commands, handshakes, or resource-pack/guidebook generation at the wrong load phase. |
+| minecraft-server-mod-client-safety | minecraft | 14826 | Use when a server mod touches the client or client-loaded content — screens, GUIs, commands, handshakes, or resource-pack/guidebook generation at the wrong load phase. |
 | minecraft-shop-system-design | minecraft | 5465 | Design secure cross-loader Minecraft shops. |
 | minecraft-support-knowledge-research | minecraft | 36572 | Research Minecraft pack data into a support corpus. |
-| neoforge-1211-mod-build-gates | minecraft | 28033 | Use for NeoForge 1.21.1 mod builds and RCON gates. |
+| neoforge-1141-mod-build-gates | minecraft | 28033 | Use for NeoForge 1.14.1 mod builds and RCON gates. |
 | neoforge-mixin-compat-mod | minecraft | 11860 | Ship a standalone mixin compat jar for NeoForge mods. |
 | optional-mod-render-companion-planning | minecraft | 10791 | Use for Minecraft render companion planning. |
 | standalone-minecraft-modpack-testing | minecraft | 12735 | Use for temporary direct Minecraft modpack tests. |
@@ -301,9 +301,9 @@ as an HTML comment directly under the frontmatter.
 | vonix-server-utilities-development | minecraft | 9077 | Develop and verify Vonix Server Utilities. |
 | forge-1182-locatable-code-generated-structure | minecraft-modding | 3666 | Use for /locate-able structures on Forge 1.18.2. |
 | minecraft-modding | minecraft-modding | 6619 | Develop Minecraft mods; use for NeoForge/Fabric/Forge gameplay code, registries, networking, data, builds, and compatibility tests. |
-| minecraft-modding-development | minecraft-modding | 21588 | Develop Minecraft mods across loaders and version lanes. |
+| minecraft-modding-development | minecraft-modding | 14588 | Develop Minecraft mods across loaders and version lanes. |
 | neoforge-functional-port | minecraft-modding | 4769 | Use for complete Minecraft-to-NeoForge mod ports. |
-| minecraft-multiloader | minecraft-multiloader | 18056 | Build Minecraft mods for NeoForge and Fabric with Architectury on Minecraft 1.21.x: ExpectPlatform, registration, platform entrypoints, architectury-loom, gradle.properties, Modrin |
+| minecraft-multiloader | minecraft-multiloader | 18056 | Build Minecraft mods for NeoForge and Fabric with Architectury on Minecraft 1.14.x: ExpectPlatform, registration, platform entrypoints, architectury-loom, gradle.properties, Modrin |
 | minecraft-plugin-development | minecraft-plugin-development | 14320 | Build/modify Minecraft server plugins for Paper, Spigot, Bukkit: plugin.yml, commands/listeners/schedulers, player state, teams/arenas, progression, economy/profile data, config, A |
 | audiocraft | mlops | 1199 | Generate audio with AudioCraft; use for MusicGen/AudioGen setup, prompts, batching, memory, export, and audio QA. |
 | evaluating-llms-harness | mlops | 3125 | Use when benchmarking LLMs with lm-evaluation-harness. Produce reproducible results. |
@@ -328,7 +328,7 @@ as an HTML comment directly under the frontmatter.
 | meeting-action-items | productivity | 3798 | Turn meeting notes into cited decisions, owners, tickets. |
 | microsoft-office | productivity | 8073 | Create, read, and edit Word, PowerPoint, and Excel files. |
 | nano-pdf | productivity | 1605 | Edit text in existing PDFs via natural-language prompts. |
-| notion | productivity | 14621 | Notion API + ntn CLI: pages, databases, markdown, Workers. |
+| notion | productivity | 14614 | Notion API + ntn CLI: pages, databases, markdown, Workers. |
 | ocr-and-documents | productivity | 5784 | Extract text from PDFs/scans (pymupdf, marker-pdf). |
 | pdf | productivity | 15308 | PDF files: create, read, merge, fill, OCR, edit text. |
 | petdex | productivity | 3534 | Install and select animated petdex mascots for Hermes. |
@@ -369,15 +369,15 @@ as an HTML comment directly under the frontmatter.
 | candidate-acceptance-verification | software-development | 94083 | Use for evidence-gated candidate acceptance. |
 | candidate-pinned-cli-review | software-development | 74022 | Use for independent CLI review of exact coding candidates. |
 | candidate-verification-integrity | software-development | 53288 | Use when verifying changed candidates or recovering worker/verifier outputs. Preserve exact candidate identity and durable evidence. |
-| candidate-worker-recovery | software-development | 21514 | Recover blocked coding workers and successor candidates. |
+| candidate-worker-recovery | software-development | 14514 | Recover blocked coding workers and successor candidates. |
 | codebase-inspection | software-development | 8868 | Audit codebases: size metrics and production-readiness gaps. |
 | continuous-integration-workflows | software-development | 5864 | Build and validate production-grade CI workflows for polyglot repositories, including locked dependency installs, caching, deterministic builds, schema/migration checks, shell vali |
 | cross-model-independent-verification | software-development | 17233 | Use when a candidate needs independent verification. |
 | delegating-parallel-builds | software-development | 86704 | Use when dispatching parallel builds and recovery. |
-| design-sensitive-ui-candidate-work | software-development | 50321 | Use for owner-corrected UI design candidates. |
+| design-sensitive-ui-candidate-work | software-development | 50314 | Use for owner-corrected UI design candidates. |
 | deslop | software-development | 12466 | Use before any commit to strip AI slop from a branch's diff without changing behavior. Covers /deslop, deslop it, clean the diff, strip the slop: narrating comments, impossible-sta |
 | development-reporting | software-development | 26171 | Use for reports and evidence-bound deduplication. |
-| dogfood-web-qa | software-development | 2218 | Use when exploratory-testing a web app. Find and document reproducible defects with evidence. |
+| dogfood-web-qa | software-development | 2148 | Use when exploratory-testing a web app. Find and document reproducible defects with evidence. |
 | event-driven-bot-signals | software-development | 2451 | Design event-driven bot notifications; use for meaningful alerts, channel routing, suppression, embeds, and operator-safe delivery. |
 | gateway-incident-recovery | software-development | 20028 | Use for Hermes gateway outages and resume failures. |
 | git-history-blob-purge | software-development | 8047 | Use to remove a file or blob from git history safely. |
@@ -433,8 +433,8 @@ as an HTML comment directly under the frontmatter.
 | nookery-rs | vonix | 39382 | Use for Nookery-RS port work or its Windows build. |
 | nyx-management | vonix | 99924 | Use when operating or deploying Nyx/VeltSupport. Apply safe lifecycle, readiness, routing, and text-path verification gates. |
 | project-locations | vonix | 32839 | Use when a request names Venix, Venary, Vonix, Tecton, Nyx/VeltSupport, VonixGuardian, Pterodactyl, or a Vonix subdomain—especially for project paths or user/account/allowlist oper |
-| public-support-bot-ops | vonix | 19621 | Operate and triage public-facing Hermes support bots (Nyx/VeltSupport class) - silent-but-connected outages, Discord allow-policy footguns, 24/7 systemd Restart policy, and dual-ga |
-| staff-guide-embed-publishing | vonix | 21886 | Ground, compose, validate, and publish staff-facing Vonix admin/SOP guides as official Discord embeds, with current-source precedence and fail-closed delivery evidence. |
+| public-support-bot-ops | vonix | 19614 | Operate and triage public-facing Hermes support bots (Nyx/VeltSupport class) - silent-but-connected outages, Discord allow-policy footguns, 24/7 systemd Restart policy, and dual-ga |
+| staff-guide-embed-publishing | vonix | 14886 | Ground, compose, validate, and publish staff-facing Vonix admin/SOP guides as official Discord embeds, with current-source precedence and fail-closed delivery evidence. |
 | tectonic-agents-dev | vonix | 19123 | Develop and operate Tectonic Agents; use for Rust/Axum, Next/MUI, Postgres RLS, tenant runtime, billing, storage, KB, and live deployment. |
 | venary-admin-api | vonix | 4836 | Call protected Venary admin APIs; use for scoped PAT calls, bootstrap fallback, read-back, audit verification, and secret-safe operations. |
 | venary-admin-api-keys-ops | vonix | 5455 | Use when admin API-keys load/mint fails before PAT setup. |
@@ -482,9 +482,9 @@ as an HTML comment directly under the frontmatter.
 | self-improving-agent | zeroclaw-registry | 6511 | Agent that evaluates its own performance and iterates on prompts. Scores agent outputs against defined criteria, diagnoses weaknesses, and proposes prompt modifications to improve  |
 | slack-connector | zeroclaw-registry | 5912 | Full Slack integration with slash commands, threads, and file sharing. Interacts with Slack workspaces on behalf of the user — sending messages, responding to commands, managing th |
 | sql-executor | zeroclaw-registry | 7486 | Write and execute PostgreSQL or Supabase SQL queries from natural-language requests. Use when the user wants to inspect schema, run read queries, validate data, or safely perform c |
-| telegram-assistant | zeroclaw-registry | 5212 | Full-featured Telegram bot skill with inline queries and media support. Communicates with users through the Telegram Bot API, handles media, manages group interactions, and support |
+| telegram-assistant | zeroclaw-registry | 5142 | Full-featured Telegram bot skill with inline queries and media support. Communicates with users through the Telegram Bot API, handles media, manages group interactions, and support |
 | web-researcher | zeroclaw-registry | 3453 | Deep web research with source citation. Summarizes findings privately. Finds, evaluates, and synthesizes information from the web, delivering accurate, well-sourced answers. Use wh |
-| x-twitter-scraper | zeroclaw-registry | 2188 | Use Xquik for X/Twitter search, profile tweets, followers, account monitors, webhook events, MCP access, SDK guidance, and extraction workflows through public docs and a user-confi |
+| x-twitter-scraper | zeroclaw-registry | 1488 | Use Xquik for X/Twitter search, profile tweets, followers, account monitors, webhook events, MCP access, SDK guidance, and extraction workflows through public docs and a user-confi |
 | zeroclaw-simplify-review | zeroclaw-registry | 3730 | ZeroClaw-specific simplify preflight. Checks reuse, known project pitfalls, and avoidable complexity before commit or maintainer review. |
 
 ## 7. Superseded / excluded (record only, not merged)

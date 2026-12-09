@@ -1,128 +1,111 @@
-[
- {
-  "cluster": "OC1",
-  "name": "code-reviewer",
-  "fm_name_ok": true,
-  "verbatim_pct": 95.6,
-  "seams": 33,
-  "fence_parity": true,
-  "luna_assert": null
- },
- {
-  "cluster": "OC2",
-  "name": "zeroclaw-simplify-review",
-  "fm_name_ok": true,
-  "verbatim_pct": 95.7,
-  "seams": 12,
-  "fence_parity": true,
-  "luna_assert": true
- },
- {
-  "cluster": "OC3",
-  "name": "auto-coder",
-  "fm_name_ok": true,
-  "verbatim_pct": 94.2,
-  "seams": 13,
-  "fence_parity": true,
-  "luna_assert": true
- },
- {
-  "cluster": "OC4",
-  "name": "git-assistant",
-  "fm_name_ok": true,
-  "verbatim_pct": 94.0,
-  "seams": 191,
-  "fence_parity": true,
-  "luna_assert": true
- },
- {
-  "cluster": "OC5",
-  "name": "web-researcher",
-  "fm_name_ok": true,
-  "verbatim_pct": 93.9,
-  "seams": 75,
-  "fence_parity": true,
-  "luna_assert": true
- },
- {
-  "cluster": "OC6",
-  "name": "doc-writer",
-  "fm_name_ok": true,
-  "verbatim_pct": 98.8,
-  "seams": 14,
-  "fence_parity": true,
-  "luna_assert": null
- },
- {
-  "cluster": "OC8",
-  "name": "discord-moderator",
-  "fm_name_ok": true,
-  "verbatim_pct": 99.0,
-  "seams": 27,
-  "fence_parity": true,
-  "luna_assert": null
- },
- {
-  "cluster": "OC9",
-  "name": "email-responder",
-  "fm_name_ok": true,
-  "verbatim_pct": 85.5,
-  "seams": 33,
-  "fence_parity": true,
-  "luna_assert": true
- },
- {
-  "cluster": "OC10",
-  "name": "data-analyst",
-  "fm_name_ok": true,
-  "verbatim_pct": 98.5,
-  "seams": 32,
-  "fence_parity": true,
-  "luna_assert": true
- },
- {
-  "cluster": "OC11",
-  "name": "sql-executor",
-  "fm_name_ok": true,
-  "verbatim_pct": 86.8,
-  "seams": 69,
-  "fence_parity": true,
-  "luna_assert": true
- },
- {
-  "cluster": "OC12",
-  "name": "knowledge-base",
-  "fm_name_ok": true,
-  "verbatim_pct": 94.3,
-  "seams": 72,
-  "fence_parity": true,
-  "luna_assert": null
- },
- {
-  "cluster": "OC13",
-  "name": "multi-agent-router",
-  "fm_name_ok": true,
-  "verbatim_pct": 98.8,
-  "seams": 18,
-  "fence_parity": true,
-  "luna_assert": null
- },
- {
-  "cluster": "OC14",
-  "name": "self-improving-agent",
-  "fm_name_ok": true,
-  "verbatim_pct": 91.5,
-  "seams": 18,
-  "fence_parity": true,
-  "luna_assert": null
- },
- {
-  "cluster": "OC15",
-  "name": "x-twitter-scraper",
-  "fm_name_ok": true,
-  "verbatim_pct": 87.3,
-  "seams": 53,
-  "fence_parity": true,
-  "luna_assert": null
+{
+ "gate": "phase3-reference-based-recheck",
+ "metric_invariant": "source_containment_pct",
+ "gate_threshold": 99.0,
+ "results": [
+  {
+   "cluster": "OC1",
+   "skill": "code-reviewer",
+   "verbatim_purity_pct": 87.6,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC2",
+   "skill": "zeroclaw-simplify-review",
+   "verbatim_purity_pct": 89.3,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC3",
+   "skill": "auto-coder",
+   "verbatim_purity_pct": 78.1,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC4",
+   "skill": "git-assistant",
+   "verbatim_purity_pct": 86.3,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC5",
+   "skill": "web-researcher",
+   "verbatim_purity_pct": 92.4,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC6",
+   "skill": "doc-writer",
+   "verbatim_purity_pct": 88.2,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC8",
+   "skill": "discord-moderator",
+   "verbatim_purity_pct": 90.9,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC9",
+   "skill": "email-responder",
+   "verbatim_purity_pct": 79.2,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC10",
+   "skill": "data-analyst",
+   "verbatim_purity_pct": 95.6,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC11",
+   "skill": "sql-executor",
+   "verbatim_purity_pct": 84.8,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC12",
+   "skill": "knowledge-base",
+   "verbatim_purity_pct": 87.1,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC13",
+   "skill": "multi-agent-router",
+   "verbatim_purity_pct": 87.4,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC14",
+   "skill": "self-improving-agent",
+   "verbatim_purity_pct": 79.4,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  },
+  {
+   "cluster": "OC15",
+   "skill": "x-twitter-scraper",
+   "verbatim_purity_pct": 84.5,
+   "source_containment_pct": 100.0,
+   "candidate_lines_lost": 0
+  }
+ ],
+ "summary": {
+  "clusters": 14,
+  "containment_min": 100.0,
+  "candidate_lines_lost_total": 0,
+  "verdict": "PASS"
  }
-]
+}

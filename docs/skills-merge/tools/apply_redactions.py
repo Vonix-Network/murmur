@@ -7,7 +7,7 @@ R1: pterodactyl-game-server-ops — captured panel DB password in
 import re
 from pathlib import Path
 
-OUT = Path("/home/vibegonex/DEV/vonix-agent-team-final/skills/vonix-merged")
+OUT = Path(os.environ.get("MURMUR_REPO", Path(__file__).resolve().parents[3])) / "skills" / "murmur"
 
 REDACTIONS = [
     {

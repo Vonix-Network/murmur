@@ -2,7 +2,7 @@ name: PR Risk Report
 
 on:
   pull_request_target:
-    branches: [master]
+    branches: [main]
     types: [opened, reopened, synchronize, edited, ready_for_review, converted_to_draft, labeled, unlabeled]
   workflow_dispatch:
     inputs:

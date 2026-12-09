@@ -23,16 +23,16 @@ Split rules:
 
 Idempotent: running twice on an already-split skill is a no-op (marker check).
 """
-import json, re, sys
+import json, os, re, sys
 from pathlib import Path
 
-sys.path.insert(0, "/home/vibegonex/.hermes/profiles/oro/cache/scratch/skillsmerge-src")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_packet import CLUSTERS
 from verbatim_check import coverage
 
 ROOTS = {"zeroclaw-registry": Path("zeroclaw-skills"),
-         "hermes-oro": Path("/home/vibegonex/.hermes/profiles/oro/skills"),
-         "hermes-default": Path("/home/vibegonex/.hermes/skills")}
+         "hermes-oro": Path(os.environ.get("SKILLSMERGE_HERMES_ORO", Path.home() / ".hermes/profiles/oro/skills")),
+         "hermes-default": Path(os.environ.get("SKILLSMERGE_HERMES_DEFAULT", Path.home() / ".hermes/skills"))}
 CAND = {"OC1": "code-reviewer", "OC2": "zeroclaw-simplify-review", "OC3": "auto-coder",
         "OC4": "git-assistant", "OC5": "web-researcher", "OC6": "doc-writer",
         "OC8": "discord-moderator", "OC9": "email-responder", "OC10": "data-analyst",

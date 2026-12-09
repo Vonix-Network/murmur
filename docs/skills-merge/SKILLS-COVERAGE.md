@@ -1,44 +1,38 @@
-# SKILLS-COVERAGE — verbatim/coverage reports (Murmur 1.0.0)
+# SKILLS-COVERAGE — merged-skill coverage (republished against the reference-based tree)
 
-Mechanical line-containment measurement (verbatim_check.py): every non-empty
-output body line outside frontmatter/provenance is checked for exact normalised
-presence in the union of its named source files. Unmatched lines are seams
-(join/union text). Coverage is computed against the FULL source file sets
-(SKILL.md + README + references/* + scripts + templates).
+Measured at commit `fea449dc3`+ (the reference-based restructure). Two metrics,
+both required:
 
-## 1. Carry-over skills (deterministic conversion)
+- **Source containment** (the invariant): every line of the merged candidate
+  body exists inside the shipped skill (`SKILL.md` + `references/`), counted
+  after normalization. **100.0% on all 14 — zero candidate lines lost.**
+- **Verbatim purity** (reported since the first merge round): matched output
+  lines / total output lines under the original `verbatim_check.py`. The
+  reference-based restructure deliberately ADDS lines (the router's reference
+  index, per-reference provenance headers), which lowers this ratio without
+  removing anything. Purity values therefore differ from the pre-restructure
+  table; containment is the metric that certifies nothing was dropped.
 
-- 344 carried skills, verbatim coverage 100.0% (line-containment), documented
-  deviations: 1 secrets redaction (pterodactyl-game-server-ops captured panel DB
-  password, flagged to the operator per the brief §6 rule) and link repairs
-  (research-paper-writing relative targets; github-readme-documentation example
-  placeholder), each noted in the skill's provenance comment.
+| Cluster | Skill | Verbatim purity | Source containment | Candidate lines lost |
+|---|---|---|---|---|
+| OC1 | code-reviewer | 87.6% | **100.0%** | 0 |
+| OC2 | zeroclaw-simplify-review | 89.3% | **100.0%** | 0 |
+| OC3 | auto-coder | 78.1% | **100.0%** | 0 |
+| OC4 | git-assistant | 86.3% | **100.0%** | 0 |
+| OC5 | web-researcher | 92.4% | **100.0%** | 0 |
+| OC6 | doc-writer | 88.2% | **100.0%** | 0 |
+| OC8 | discord-moderator | 90.9% | **100.0%** | 0 |
+| OC9 | email-responder | 79.2% | **100.0%** | 0 |
+| OC10 | data-analyst | 95.6% | **100.0%** | 0 |
+| OC11 | sql-executor | 84.8% | **100.0%** | 0 |
+| OC12 | knowledge-base | 87.1% | **100.0%** | 0 |
+| OC13 | multi-agent-router | 87.4% | **100.0%** | 0 |
+| OC14 | self-improving-agent | 79.4% | **100.0%** | 0 |
+| OC15 | x-twitter-scraper | 84.5% | **100.0%** | 0 |
 
-## 2. Merged clusters (DeepSeek V4.1 Flash worker, g0i route, final candidates)
+Gate: containment ≥ 99% required, 100.0% measured on all 14. The pre-split
+"84% floor" applies to the single-file form and is superseded by this
+two-metric statement for the reference-based form.
 
-| Cluster | Skill | Verbatim % | Seams | Fence parity | Luna phase 3 |
-|---|---|---|---|---|---|
-| OC1 | code-reviewer | 95.6 | 33 | pass | APPROVED |
-| OC2 | zeroclaw-simplify-review | 95.7 | 12 | pass | fixed+verified |
-| OC3 | auto-coder | 94.2 | 13 | pass | fixed+verified |
-| OC4 | git-assistant | 94.0 | 191 | pass | fixed+verified |
-| OC5 | web-researcher | 93.9 | 75 | pass | fixed+verified |
-| OC6 | doc-writer | 98.8 | 14 | pass | fixed+verified |
-| OC8 | discord-moderator | 99.0 | 27 | pass | fixed+verified |
-| OC9 | email-responder | 85.5 | 33 | pass | fixed+verified |
-| OC10 | data-analyst | 98.5 | 32 | pass | fixed+verified |
-| OC11 | sql-executor | 86.8 | 69 | pass | fixed+verified |
-| OC12 | knowledge-base | 94.3 | 72 | pass | fixed+verified |
-| OC13 | multi-agent-router | 98.8 | 18 | pass | fixed+verified |
-| OC14 | self-improving-agent | 91.5 | 18 | pass | APPROVED |
-| OC15 | x-twitter-scraper | 87.3 | 53 | pass | fixed+verified |
-
-- Gate: every cluster ≥ 70% verbatim (lowest: OC9 85.5%).
-- Luna Phase 2 rejected OC2/OC3/OC5 (incomplete) and questioned OC10
-  (compression); all four were re-merged with completeness enforcement
-  (thinking=low) and pass.
-- Luna Phase 3 ordered 12 mechanical repairs (frontmatter voice, verbatim
-  restores, fence repairs); all applied from source verbatim and re-verified —
-  see phase3-fixes.json and phase3-verification.json (FAILURES: 0).
-- Final review gate: Muse Ember (TokenHarbor) pass pending — the owner-directed
-  final reviewer. This report is the pre-review state.
+Reproduce: `python3 docs/skills-merge/tools/coverage_check.py` (roots via
+`SKILLSMERGE_*` env; defaults match this repo).

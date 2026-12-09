@@ -5,10 +5,11 @@ Writes: packet.md  (instructions + each source file in full, labeled)
 """
 import csv
 import json
+import os
 import sys
 from pathlib import Path
 
-SCRATCH = Path("/home/vibegonex/.hermes/profiles/oro/cache/scratch/skillsmerge-src")
+SCRATCH = Path(os.environ.get("SKILLSMERGE_SCRATCH", Path(__file__).resolve().parent))
 
 # cluster -> (output_name, [(library, rel_dir), ...])  — Luna-approved Phase 1 map
 CLUSTERS = {
@@ -81,8 +82,8 @@ CLUSTERS = {
 
 ROOTS = {
     "zeroclaw-registry": SCRATCH / "zeroclaw-skills",
-    "hermes-oro": Path("/home/vibegonex/.hermes/profiles/oro/skills"),
-    "hermes-default": Path("/home/vibegonex/.hermes/skills"),
+    "hermes-oro": Path(os.environ.get("SKILLSMERGE_HERMES_ORO", Path.home() / ".hermes/profiles/oro/skills")),
+    "hermes-default": Path(os.environ.get("SKILLSMERGE_HERMES_DEFAULT", Path.home() / ".hermes/skills")),
 }
 
 BRIEF = """You are the bulk merge worker for the SKILLS-MERGE BRIEF v0.1 (ZeroClaw agent skill library).

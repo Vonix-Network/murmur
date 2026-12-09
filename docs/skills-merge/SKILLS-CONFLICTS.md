@@ -6,7 +6,7 @@ conflict was silently reconciled; the operator decides per block.
 
 ## OC2 — zeroclaw-simplify-review
 
-Source: `skills/vonix-merged/zeroclaw-simplify-review/SKILL.md` (candidate OC2)
+Source: `skills/murmur/zeroclaw-simplify-review/SKILL.md` (candidate OC2)
 
 ## Source conflict (unresolved)
 
@@ -24,7 +24,7 @@ Unresolved: whether the merged skill stops at findings (ZeroClaw default) or app
 
 ## OC3 — auto-coder
 
-Source: `skills/vonix-merged/auto-coder/SKILL.md` (candidate OC3)
+Source: `skills/murmur/auto-coder/SKILL.md` (candidate OC3)
 
 ## Source conflict (unresolved)
 
@@ -33,7 +33,7 @@ Source: `skills/vonix-merged/auto-coder/SKILL.md` (candidate OC3)
 
 ## OC4 — git-assistant
 
-Source: `skills/vonix-merged/git-assistant/SKILL.md` (candidate OC4)
+Source: `skills/murmur/git-assistant/SKILL.md` (candidate OC4)
 
 ## Conflict Resolution
 
@@ -51,7 +51,7 @@ When merge conflicts occur:
 
 ## OC5 — web-researcher
 
-Source: `skills/vonix-merged/web-researcher/SKILL.md` (candidate OC5)
+Source: `skills/murmur/web-researcher/SKILL.md` (candidate OC5)
 
 ## Source conflict (unresolved)
 
@@ -71,7 +71,7 @@ Flag: applies to incidental lookups only; for deliverables the two agree.
 
 ## OC9 — email-responder
 
-Source: `skills/vonix-merged/email-responder/SKILL.md` (candidate OC9)
+Source: `skills/murmur/email-responder/SKILL.md` (candidate OC9)
 
 ## Source conflict (unresolved)
 
@@ -96,7 +96,7 @@ FLAG: `email-responder` forbids sending outright; `inboxapi` and `email-inbox-tr
 
 ## OC12 — knowledge-base
 
-Source: `skills/vonix-merged/knowledge-base/SKILL.md` (candidate OC12)
+Source: `skills/murmur/knowledge-base/SKILL.md` (candidate OC12)
 
 ## Source conflict (unresolved)
 
@@ -113,3 +113,10 @@ inconsistency; choosing wrongly determines what content is findable.
 ---
 
 Decision needed from Pargon per block: pick one side, allow both (conditional), or define precedence. The merged skill ships with both passages and this flag until resolved.
+
+## OC13 — multi-agent-router (no unresolved conflict)
+
+OC13 has **no** conflict block: its sources agreed on the merged behavior, so
+the merge produced nothing to arbitrate. An earlier Discord embed claimed an
+OC13 conflict was "preserved in-skill" — that was an error and has been
+withdrawn. Confirmed blocks for operator decision: the six above.

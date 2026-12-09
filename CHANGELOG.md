@@ -101,4 +101,4 @@ and changelog discipline.
 - Public Discord surfaces audited for private-infrastructure leakage; all
   private addresses scrubbed and verified by read-back.
 
-[Unreleased]: https://github.com/Vonix-Network/murmur/compare/master...main
+[Unreleased]: https://github.com/Vonix-Network/murmur/compare/v0.9.0...main
