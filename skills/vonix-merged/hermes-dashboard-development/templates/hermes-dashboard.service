@@ -1,0 +1,47 @@
+# Hermes web dashboard as a systemd USER service (WSL2 + Linux, verified shape).
+#
+# Install:
+#   write_file(path="/home/<user>/.config/systemd/user/hermes-dashboard.service", content=<this file, paths adjusted>)
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now hermes-dashboard.service
+#   loginctl enable-linger "$USER"      # survive logout + start at boot; needs root, so ask the owner
+#
+# Verify (all three must pass):
+#   systemctl --user is-active hermes-dashboard.service   -> active
+#   ss -tlnp | grep 9119                                  -> LISTEN 127.0.0.1:9119 (users:hermes)
+#   curl -s http://127.0.0.1:9119/api/status              -> {"version":...,"gateway_running":true,...}
+#   journalctl --user -u hermes-dashboard.service -p warning --no-pager -n 20   -> "-- No entries --"
+#   read back auth_required / auth_providers from /api/status before claiming exposure state
+#
+# Resolve the launcher path first — do not assume a venv:
+#   ls ~/.hermes/hermes-agent/.hermes/bin/hermes   # packaged/git installs
+#   ls ~/.hermes/hermes-agent/venv/bin/hermes      # venv installs
+
+[Unit]
+Description=Hermes Agent Web Dashboard
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart="/home/pargon/.hermes/hermes-agent/.hermes/bin/hermes" "dashboard" "--host" "127.0.0.1" "--port" "9119" "--no-open"
+WorkingDirectory=/home/pargon/.hermes
+# EnvironmentFile supplies dashboard/Hermes credentials (including Portal OAuth) at boot.
+EnvironmentFile=%h/.hermes/.env
+# PATH must include the bundled node/npm — the dashboard auto-builds its web UI on first launch.
+Environment="PATH=/home/pargon/.hermes/hermes-agent/node_modules/.bin:/home/pargon/.hermes/tools/node-26.7.0-linux-x64/bin:/home/pargon/.hermes/tools/npm-12.0.2-linux-x64/bin:/home/pargon/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="HERMES_HOME=/home/pargon/.hermes"
+Restart=always
+RestartSec=5
+# Exit 78 (EX_CONFIG) is a deliberate refusal ("this host is already served by PID ... on
+# another port"); parking on it beats an infinite restart loop with nothing listening.
+RestartPreventExitStatus=78
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

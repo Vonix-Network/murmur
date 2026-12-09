@@ -1,0 +1,5 @@
+# Authorization-source triage
+
+A control-plane command has two distinct security questions: gateway admission and action authorization. Identify the trusted transport identity and its handoff into the command path once; then implement the dedicated owner/action check and negative tests. Do not reuse a broad user/role/channel allowlist as proof of owner authority. Repeatedly searching allowlist variants after the identity handoff is proven is churn, not stronger evidence.
+
+This reference records a workflow correction from the Hermes Discord config-command review: the existing plugin command contract supplied only `raw_args`, so an owner-only handler could not authenticate the requester. A safe implementation must either pass trusted metadata through the dispatch seam or use an authenticated command-hook seam, and must fail closed when the owner identity is missing or malformed.

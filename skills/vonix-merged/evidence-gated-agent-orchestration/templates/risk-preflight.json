@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0.0",
+  "ticket_id": "PROJECT-123",
+  "classified_at": "2026-01-01T00:00:00Z",
+  "risk_class": "R3",
+  "risk_dimensions": {
+    "security": "none|low|medium|high|unknown",
+    "data_integrity": "none|low|medium|high|unknown",
+    "financial": "none|low|medium|high|unknown",
+    "availability": "none|low|medium|high|unknown",
+    "production": "none|low|medium|high|unknown",
+    "reversibility": "reversible|partially_reversible|irreversible|unknown"
+  },
+  "risk_reasons": ["State the highest-applicable trigger."],
+  "sensitive": true,
+  "state_owner": {
+    "role": "g0i-sonnet5|routera-sonnet46|human-owner|routera-luna-contingency",
+    "route_approved_for_data": true
+  },
+  "worker": {"role": "routera-luna", "authority": "candidate-only"},
+  "verifier": {"role": "routera-sol", "read_only": true, "independent": true},
+  "allowed_effects": ["read_source", "write_candidate_in_allow_paths", "run_tests"],
+  "forbidden_effects": ["production_mutation", "publish", "billing_enablement", "credential_access"],
+  "gates": ["gate-id"],
+  "escalation_code": null,
+  "human_authority_required": false
+}

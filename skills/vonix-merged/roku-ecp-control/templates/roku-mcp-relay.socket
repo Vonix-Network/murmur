@@ -1,0 +1,14 @@
+[Unit]
+Description=Socket for Roku MCP relay (loopback only, remote-host side)
+Documentation=https://github.com/Vonix-Network/roku-mcp
+
+[Socket]
+# Loopback only. The consumer reaches this over ITS existing SSH route:
+#   ssh -L 8787:127.0.0.1:8787 host
+# Never bind 0.0.0.0 here: ECP has no auth, so a wildcard bind is the whole
+# risk on a relay whose job is to keep the port unreachable.
+ListenStream=127.0.0.1:8787
+Backlog=64
+
+[Install]
+WantedBy=sockets.target

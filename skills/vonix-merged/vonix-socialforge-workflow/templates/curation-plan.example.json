@@ -1,0 +1,33 @@
+{
+  "campaign": "aetherbound-s2-launch",
+  "audiences": ["returning-player", "prospect", "creator", "staff"],
+  "max_hashtags": 3,
+  "require_disclosure": false,
+  "link_allowlist": ["https://vonix.network", "https://aetherbound.vonix.network"],
+  "forbidden_patterns": ["guaranteed", "free money", "100% uptime"],
+  "variants": [
+    {
+      "id": "AB-S2-discord-announce",
+      "platform": "discord",
+      "audience": "returning-player",
+      "locale": "en-US",
+      "timezone": "America/New_York",
+      "text": "Season 2 opens Friday 20:00 ET. Existing claims carry over; new spawn hub is open now for testing.\n\nRead the patch notes before you log in.",
+      "hashtags": [],
+      "links": ["https://vonix.network/news/s2"],
+      "cta": "React with a claim emoji to keep your base"
+    },
+    {
+      "id": "AB-S2-youtube-title",
+      "platform": "youtube_video",
+      "audience": "prospect",
+      "locale": "en-US",
+      "timezone": "America/New_York",
+      "title": "AetherBound Season 2: new spawn hub in 60 seconds",
+      "text": "Quick walkthrough of the Season 2 spawn hub and what changed for new players.",
+      "hashtags": ["#minecraft", "#aetherbound"],
+      "links": ["https://aetherbound.vonix.network"],
+      "cta": "Server address in the description"
+    }
+  ]
+}

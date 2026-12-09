@@ -1,0 +1,15 @@
+{
+  "kind": "grokbuild_completion",
+  "title": "GrokBuild completion",
+  "scope": "parent pin",
+  "process_id": "proc_9c0eda693d49",
+  "exit_code": 0,
+  "branch": "oro/code-complete-runtime",
+  "candidate_pin": "1f8b9e4",
+  "candidate_summary": "feat(runtime): UUID Hermes RPC path…",
+  "worker_result": "candidate_complete",
+  "worker_result_kind": "self-report",
+  "sol_verdict": "reject",
+  "sol_reason": "already ran on this same digest",
+  "acceptance": "not_accepted"
+}

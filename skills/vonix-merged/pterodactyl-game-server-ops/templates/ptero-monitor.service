@@ -1,0 +1,20 @@
+[Unit]
+Description=Pterodactyl Server Monitor (RAM headroom watchdog + restart)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/ptero-monitor.py monitor
+Restart=on-failure
+RestartSec=15
+User=root
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/log /var/lib/ptero-monitor
+
+[Install]
+WantedBy=multi-user.target

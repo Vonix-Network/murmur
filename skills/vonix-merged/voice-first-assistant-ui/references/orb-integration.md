@@ -1,0 +1,10 @@
+# Integrating a reference orb or HUD
+
+Treat a supplied orb as a demo until its bindings, exports and input seam have been inspected. Preserve the reference renderer and remove demo behavior from the app layer rather than assuming it is a safe library.
+
+1. Search for `onclick`, `addEventListener('keydown'`, `setState(` and demo audio functions. Disable canvas state cycling, simulated lifecycle keys and synthetic speech on every served route; real state must come from the agent turn. Point canvas interaction at the real composer where appropriate.
+2. If a capture-phase listener swallows a demo key with `stopImmediatePropagation`, bind the real action in that same handler. For push-to-talk, start on keydown, ignore `event.repeat`, commit on keyup and let editable fields receive ordinary spaces. Merely swallowing the old shortcut leaves the advertised control dead.
+3. Inspect export idioms such as `Object.assign(O, {say, onSend: null})` before concluding an API is absent. Use the component's existing send seam instead of adding a competing click listener: a second listener can read the input after the first clears it. If the original input must be replaced, keep it in the DOM and mirror its value for handlers closed over it.
+4. Determine whether `onSend` is a continuation rather than a submit. If the component paints the user message before calling `onSend`, voice and other direct callers must paint their own bubble before invoking it; otherwise the agent receives words that never appear in chat.
+5. Inspect transcript ancestry before adding metadata or removing a bubble. A bubble may be a direct child of the message list, so removing its parent can delete the entire transcript. Wrap the bubble in a row and remove the bubble, not the list.
+6. Remove demo greetings and prevent demo variant changes from rewriting the product title. Do not reset the real agent to idle unconditionally in `finally`: that erases the speaking state on a successful turn. Verify the observable lifecycle with a MutationObserver trace such as `thinking → speaking → idle`.

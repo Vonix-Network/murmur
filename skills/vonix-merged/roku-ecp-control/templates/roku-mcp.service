@@ -1,0 +1,52 @@
+[Unit]
+Description=Roku MCP server (ECP control, tunnel-address bind only)
+Documentation=https://github.com/Vonix-Network/roku-mcp
+After=network-online.target wg-quick@wg0.service
+Wants=network-online.target
+Requires=wg-quick@wg0.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=roku-mcp
+Group=roku-mcp
+WorkingDirectory=/opt/roku-mcp
+ExecStart=/opt/roku-mcp/roku-mcp
+# MCP_API_KEY plus MCP_BIND live here. mode 0640, root:<service-group>.
+EnvironmentFile=/opt/roku-mcp/.env
+Restart=on-failure
+RestartSec=3
+
+# The process needs exactly one socket and outbound HTTP to the TV.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+
+# Footprint backstop, not the target: the service is I/O-bound on ECP
+# round-trips. 32M is ~10x measured RSS.
+MemoryMax=32M
+CPUQuota=20%
+
+[Install]
+WantedBy=multi-user.target

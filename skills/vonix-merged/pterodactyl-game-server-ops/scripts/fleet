@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# fleet — single entrypoint for every Pterodactyl fleet tool.
+#
+# Subcommands:
+#   fleet survey [--filter <name>] [--json]
+#     Survey mod-jar versions across the whole fleet.
+#   fleet deploy --mod <stem> --version <ver> [--dir release/jars] [--servers all|panel1|...]
+#                [--restart announced|none] [--delete-pattern <regex>] [--dry-run]
+#     Atomically deploy a new mod-jar version across the whole fleet, removing
+#     the old version, optionally kicking off announced restarts.
+#   fleet broadcast '<console command>' [--servers all|panel1|...] [--filter <substr>]
+#     Send the same console command to every matching server (e.g. 'say <msg>', 'list').
+#   fleet verify-boot --expect '<regex>' [--reject '<regex>'] [--servers all|...]
+#     For each server, pull /logs/latest.log and report whether `expect` matches
+#     and `reject` does NOT match. Returns one-line PASS/FAIL per server.
+#   fleet log-grep '<regex>' [--servers all|...]
+#     Search /logs/latest.log content across every server. Reports matching lines.
+#
+# Common flags:
+#   --servers all (default) | panel1 | panel2 | <comma-list of short ids>
+#   --filter <substr>   filter server NAMES (case-insensitive substring match)
+#   --json              machine-readable output
+#   --max-workers N     parallel HTTP workers (default 8)
+#
+# Secrets:
+#   The wrapper sources ~/.hermes/.env into a subshell before exec-ing python.
+#   No PTERODACTYL_* env vars need to be set in the agent's shell.
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_FILE="${HERMES_ENV_FILE:-$HOME/.hermes/.env}"
+if [[ -f "$ENV_FILE" ]]; then
+    set -a
+    # shellcheck disable=SC1090
+    source "$ENV_FILE"
+    set +a
+fi
+sub="${1:-}"
+shift || true
+case "$sub" in
+    survey)        exec python3 "$DIR/fleet_survey.py" "$@" ;;
+    deploy)        exec python3 "$DIR/fleet_deploy.py" "$@" ;;
+    broadcast)     exec python3 "$DIR/fleet_broadcast.py" "$@" ;;
+    verify-boot)   exec python3 "$DIR/fleet_verify_boot.py" "$@" ;;
+    log-grep)      exec python3 "$DIR/fleet_log_grep.py" "$@" ;;
+    ""|help|-h|--help)
+        sed -n '/^# fleet/,/^set -e/p' "$0" | sed 's/^# //; /^set -e/d'
+        exit 0
+        ;;
+    *)
+        echo "fleet: unknown subcommand '$sub'. Run 'fleet help'." >&2
+        exit 2
+        ;;
+esac

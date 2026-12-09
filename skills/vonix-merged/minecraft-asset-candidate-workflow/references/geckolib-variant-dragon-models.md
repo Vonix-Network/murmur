@@ -1,0 +1,10 @@
+# GeckoLib / IoB Variant Loader dragon models (lessons)
+
+- Owner wants dragons that look identical to the original HTTYD movie designs as Minecraft clones; not stock-skeleton reskins with plates bolted on. Owner said: build the 3D models yourself, no Grok.
+- Variant Loader (NordAct IoB-Variant-Loader) cannot add species: variants of 13 base dragons only. model_redirects supports per-variant model/animation/texture/saddle; hitbox_redirects sets hitbox/attack box/passenger positions. No per-variant render scale (getModelSize is per species), so size comes from scaled cube geometry + hitbox redirect.
+- Keep stock bone names/parents/pivots so mod animations, saddle, riding work. Scaling: multiply pivots, cube origins/sizes; also scale visible_bounds_* in the geo description or the model culls. Position-based animations stay tuned to the old size.
+- Stock UV blocks overlap by design; a repacked atlas must grow (try 256x256, 384x320, 512x384). Stock equipment.png no longer maps after scaling: generate a saddle texture.
+- Gate every build: bone/pivot invariants vs base, and a cube-connectivity check (OBB overlap with tolerance). Lowering the body or shrinking parts silently detached claws and plates.
+- Sonnet cannot view images. Use Luna for visual comparison: `codex exec -m gpt-5.6-luna -c model_reasoning_effort=high -s read-only --skip-git-repo-check --ephemeral -C <dir> -i ref.jpg -i cand.png -o verdict.md - < brief.md`. Luna's verdicts swing between rounds (body too short then too long) and thumbnails give unreliable ratios, so ask for ranked mismatches against the reference and the wiki text, and request a larger reference image early.
+- Confirm which dragon each owner-supplied reference image actually is before matching (a Red Death image was mistaken for Shellfire context). Shellfire: trilobite/horseshoe-crab carapace, two long curved side horns plus small nose horn, fan-shaped swim wings, four stubby legs.
+- Send previews as MEDIA JPEGs; report numeric gates separately from visual judgement and never claim in-game load until a headless client test passes.

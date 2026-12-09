@@ -1,0 +1,11 @@
+{
+  "_comment": "Copy to /etc/ptero-monitor/config.json (chmod 600). One entry per watched server.",
+  "panel_url": "https://panel.example.com",
+  "client_api_key": "ptlc_REPLACE_ME",
+  "discord_webhook": "",
+  "poll_interval_sec": 60,
+  "ram_headroom_mb": 1024,
+  "servers": [
+    {"id": "a0b7f085", "name": "Example Server"}
+  ]
+}

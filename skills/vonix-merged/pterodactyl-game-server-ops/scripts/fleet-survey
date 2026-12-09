@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# fleet-survey — wrapper that sources ~/.hermes/.env into a subshell and runs
+# fleet_survey.py. Secrets stay out of the agent's shell environment / context.
+#
+# Usage:
+#   ~/.hermes/skills/devops/pterodactyl-game-server-ops/scripts/fleet-survey \
+#       --filter vonix_server_util --filter luckperms
+#
+# All args pass through to fleet_survey.py.
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_FILE="${HERMES_ENV_FILE:-$HOME/.hermes/.env}"
+if [[ -f "$ENV_FILE" ]]; then
+    set -a
+    # shellcheck disable=SC1090
+    source "$ENV_FILE"
+    set +a
+fi
+exec python3 "$DIR/fleet_survey.py" "$@"

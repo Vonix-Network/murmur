@@ -1,0 +1,2382 @@
+[
+  {
+    "skill": "aetherbound-live-ops",
+    "verbatim_pct": 100.0,
+    "total": 76,
+    "matched": 76,
+    "seams": 0
+  },
+  {
+    "skill": "agent-prompt-budgeting",
+    "verbatim_pct": 100.0,
+    "total": 62,
+    "matched": 62,
+    "seams": 0
+  },
+  {
+    "skill": "agent-self-identity-integrity",
+    "verbatim_pct": 100.0,
+    "total": 76,
+    "matched": 76,
+    "seams": 0
+  },
+  {
+    "skill": "agent-zero-developer-corpus",
+    "verbatim_pct": 100.0,
+    "total": 62,
+    "matched": 62,
+    "seams": 0
+  },
+  {
+    "skill": "agent-zero-model-configuration",
+    "verbatim_pct": 100.0,
+    "total": 90,
+    "matched": 90,
+    "seams": 0
+  },
+  {
+    "skill": "agent-zero-operations",
+    "verbatim_pct": 100.0,
+    "total": 62,
+    "matched": 62,
+    "seams": 0
+  },
+  {
+    "skill": "agent-zero-protocol-integration",
+    "verbatim_pct": 100.0,
+    "total": 117,
+    "matched": 117,
+    "seams": 0
+  },
+  {
+    "skill": "agent-zero-routing-verification",
+    "verbatim_pct": 100.0,
+    "total": 33,
+    "matched": 33,
+    "seams": 0
+  },
+  {
+    "skill": "agentic-dashboard-control-plane",
+    "verbatim_pct": 100.0,
+    "total": 152,
+    "matched": 152,
+    "seams": 0
+  },
+  {
+    "skill": "agentmail",
+    "verbatim_pct": 100.0,
+    "total": 95,
+    "matched": 95,
+    "seams": 0
+  },
+  {
+    "skill": "agy-gemini-cli",
+    "verbatim_pct": 100.0,
+    "total": 104,
+    "matched": 104,
+    "seams": 0
+  },
+  {
+    "skill": "airtable",
+    "verbatim_pct": 100.0,
+    "total": 177,
+    "matched": 177,
+    "seams": 0
+  },
+  {
+    "skill": "android-apk-from-wsl",
+    "verbatim_pct": 100.0,
+    "total": 154,
+    "matched": 154,
+    "seams": 0
+  },
+  {
+    "skill": "android-emulator-build-gates",
+    "verbatim_pct": 100.0,
+    "total": 72,
+    "matched": 72,
+    "seams": 0
+  },
+  {
+    "skill": "anti-slop-quality-filter",
+    "verbatim_pct": 100.0,
+    "total": 70,
+    "matched": 70,
+    "seams": 0
+  },
+  {
+    "skill": "antigravity-cli",
+    "verbatim_pct": 100.0,
+    "total": 480,
+    "matched": 480,
+    "seams": 0
+  },
+  {
+    "skill": "apple-notes",
+    "verbatim_pct": 100.0,
+    "total": 54,
+    "matched": 54,
+    "seams": 0
+  },
+  {
+    "skill": "apple-reminders",
+    "verbatim_pct": 100.0,
+    "total": 82,
+    "matched": 82,
+    "seams": 0
+  },
+  {
+    "skill": "architecture-advisory-orchestration",
+    "verbatim_pct": 100.0,
+    "total": 83,
+    "matched": 83,
+    "seams": 0
+  },
+  {
+    "skill": "architecture-diagram",
+    "verbatim_pct": 100.0,
+    "total": 104,
+    "matched": 104,
+    "seams": 0
+  },
+  {
+    "skill": "arxiv",
+    "verbatim_pct": 100.0,
+    "total": 202,
+    "matched": 202,
+    "seams": 0
+  },
+  {
+    "skill": "ascii-art",
+    "verbatim_pct": 100.0,
+    "total": 224,
+    "matched": 224,
+    "seams": 0
+  },
+  {
+    "skill": "ascii-video",
+    "verbatim_pct": 100.0,
+    "total": 169,
+    "matched": 169,
+    "seams": 0
+  },
+  {
+    "skill": "audiocraft",
+    "verbatim_pct": 100.0,
+    "total": 8,
+    "matched": 8,
+    "seams": 0
+  },
+  {
+    "skill": "auth-endpoint-hardening",
+    "verbatim_pct": 100.0,
+    "total": 321,
+    "matched": 321,
+    "seams": 0
+  },
+  {
+    "skill": "automated-development-sweep",
+    "verbatim_pct": 100.0,
+    "total": 125,
+    "matched": 125,
+    "seams": 0
+  },
+  {
+    "skill": "avoid-ai-writing",
+    "verbatim_pct": 100.0,
+    "total": 209,
+    "matched": 209,
+    "seams": 0
+  },
+  {
+    "skill": "baoyu-infographic",
+    "verbatim_pct": 100.0,
+    "total": 168,
+    "matched": 168,
+    "seams": 0
+  },
+  {
+    "skill": "blender-mcp",
+    "verbatim_pct": 100.0,
+    "total": 81,
+    "matched": 81,
+    "seams": 0
+  },
+  {
+    "skill": "blockbench-mcp-modeling",
+    "verbatim_pct": 100.0,
+    "total": 348,
+    "matched": 348,
+    "seams": 0
+  },
+  {
+    "skill": "blocked-page-recovery",
+    "verbatim_pct": 100.0,
+    "total": 141,
+    "matched": 141,
+    "seams": 0
+  },
+  {
+    "skill": "blogwatcher",
+    "verbatim_pct": 100.0,
+    "total": 90,
+    "matched": 90,
+    "seams": 0
+  },
+  {
+    "skill": "box",
+    "verbatim_pct": 100.0,
+    "total": 66,
+    "matched": 66,
+    "seams": 0
+  },
+  {
+    "skill": "browser-game-one-shot-benchmark",
+    "verbatim_pct": 100.0,
+    "total": 351,
+    "matched": 351,
+    "seams": 0
+  },
+  {
+    "skill": "cache-efficient-review-loop",
+    "verbatim_pct": 100.0,
+    "total": 67,
+    "matched": 67,
+    "seams": 0
+  },
+  {
+    "skill": "candidate-acceptance-verification",
+    "verbatim_pct": 100.0,
+    "total": 605,
+    "matched": 605,
+    "seams": 0
+  },
+  {
+    "skill": "candidate-pinned-cli-review",
+    "verbatim_pct": 100.0,
+    "total": 182,
+    "matched": 182,
+    "seams": 0
+  },
+  {
+    "skill": "candidate-verification-integrity",
+    "verbatim_pct": 100.0,
+    "total": 302,
+    "matched": 302,
+    "seams": 0
+  },
+  {
+    "skill": "candidate-worker-recovery",
+    "verbatim_pct": 100.0,
+    "total": 243,
+    "matched": 243,
+    "seams": 0
+  },
+  {
+    "skill": "claude-code",
+    "verbatim_pct": 100.0,
+    "total": 8,
+    "matched": 8,
+    "seams": 0
+  },
+  {
+    "skill": "claude-design",
+    "verbatim_pct": 100.0,
+    "total": 237,
+    "matched": 237,
+    "seams": 0
+  },
+  {
+    "skill": "cloudflare-dns-operations",
+    "verbatim_pct": 100.0,
+    "total": 192,
+    "matched": 192,
+    "seams": 0
+  },
+  {
+    "skill": "codebase-inspection",
+    "verbatim_pct": 100.0,
+    "total": 94,
+    "matched": 94,
+    "seams": 0
+  },
+  {
+    "skill": "codex",
+    "verbatim_pct": 100.0,
+    "total": 216,
+    "matched": 216,
+    "seams": 0
+  },
+  {
+    "skill": "comfyui",
+    "verbatim_pct": 100.0,
+    "total": 17,
+    "matched": 17,
+    "seams": 0
+  },
+  {
+    "skill": "competitor-news-monitor",
+    "verbatim_pct": 100.0,
+    "total": 49,
+    "matched": 49,
+    "seams": 0
+  },
+  {
+    "skill": "computer-use",
+    "verbatim_pct": 100.0,
+    "total": 38,
+    "matched": 38,
+    "seams": 0
+  },
+  {
+    "skill": "computer-use-compat-shim",
+    "verbatim_pct": 100.0,
+    "total": 8,
+    "matched": 8,
+    "seams": 0
+  },
+  {
+    "skill": "continuous-integration-workflows",
+    "verbatim_pct": 100.0,
+    "total": 56,
+    "matched": 56,
+    "seams": 0
+  },
+  {
+    "skill": "credential-exposure-triage",
+    "verbatim_pct": 100.0,
+    "total": 43,
+    "matched": 43,
+    "seams": 0
+  },
+  {
+    "skill": "cross-model-independent-verification",
+    "verbatim_pct": 100.0,
+    "total": 220,
+    "matched": 220,
+    "seams": 0
+  },
+  {
+    "skill": "curseforge-publishing",
+    "verbatim_pct": 100.0,
+    "total": 209,
+    "matched": 209,
+    "seams": 0
+  },
+  {
+    "skill": "dashboard-plugin-delivery",
+    "verbatim_pct": 100.0,
+    "total": 39,
+    "matched": 39,
+    "seams": 0
+  },
+  {
+    "skill": "delegating-parallel-builds",
+    "verbatim_pct": 100.0,
+    "total": 237,
+    "matched": 237,
+    "seams": 0
+  },
+  {
+    "skill": "delegation-prompt-engineering",
+    "verbatim_pct": 100.0,
+    "total": 8,
+    "matched": 8,
+    "seams": 0
+  },
+  {
+    "skill": "design-md",
+    "verbatim_pct": 100.0,
+    "total": 165,
+    "matched": 165,
+    "seams": 0
+  },
+  {
+    "skill": "design-sensitive-ui-candidate-work",
+    "verbatim_pct": 100.0,
+    "total": 340,
+    "matched": 340,
+    "seams": 0
+  },
+  {
+    "skill": "desktop-app-installer-trust-verification",
+    "verbatim_pct": 100.0,
+    "total": 377,
+    "matched": 377,
+    "seams": 0
+  },
+  {
+    "skill": "deslop",
+    "verbatim_pct": 100.0,
+    "total": 157,
+    "matched": 157,
+    "seams": 0
+  },
+  {
+    "skill": "detached-discord-progress-notifier",
+    "verbatim_pct": 100.0,
+    "total": 42,
+    "matched": 42,
+    "seams": 0
+  },
+  {
+    "skill": "development-reporting",
+    "verbatim_pct": 100.0,
+    "total": 272,
+    "matched": 272,
+    "seams": 0
+  },
+  {
+    "skill": "discord-direct-embed-send",
+    "verbatim_pct": 100.0,
+    "total": 237,
+    "matched": 237,
+    "seams": 0
+  },
+  {
+    "skill": "discord-formatting",
+    "verbatim_pct": 100.0,
+    "total": 51,
+    "matched": 51,
+    "seams": 0
+  },
+  {
+    "skill": "discord-guild-channel-naming",
+    "verbatim_pct": 100.0,
+    "total": 74,
+    "matched": 74,
+    "seams": 0
+  },
+  {
+    "skill": "discord-management",
+    "verbatim_pct": 100.0,
+    "total": 166,
+    "matched": 166,
+    "seams": 0
+  },
+  {
+    "skill": "discord-minecraft-agent-provisioning",
+    "verbatim_pct": 100.0,
+    "total": 40,
+    "matched": 40,
+    "seams": 0
+  },
+  {
+    "skill": "discord-movie-dj",
+    "verbatim_pct": 100.0,
+    "total": 51,
+    "matched": 51,
+    "seams": 0
+  },
+  {
+    "skill": "discord-rich-messaging",
+    "verbatim_pct": 100.0,
+    "total": 295,
+    "matched": 295,
+    "seams": 0
+  },
+  {
+    "skill": "discord-server-setup-audit",
+    "verbatim_pct": 100.0,
+    "total": 47,
+    "matched": 47,
+    "seams": 0
+  },
+  {
+    "skill": "discord-status-cards",
+    "verbatim_pct": 100.0,
+    "total": 32,
+    "matched": 32,
+    "seams": 0
+  },
+  {
+    "skill": "discord-voice-media-bots",
+    "verbatim_pct": 100.0,
+    "total": 120,
+    "matched": 120,
+    "seams": 0
+  },
+  {
+    "skill": "discord-voice-receive-bots",
+    "verbatim_pct": 100.0,
+    "total": 169,
+    "matched": 169,
+    "seams": 0
+  },
+  {
+    "skill": "document-to-action-items",
+    "verbatim_pct": 100.0,
+    "total": 43,
+    "matched": 43,
+    "seams": 0
+  },
+  {
+    "skill": "docx",
+    "verbatim_pct": 100.0,
+    "total": 162,
+    "matched": 162,
+    "seams": 0
+  },
+  {
+    "skill": "dogfood",
+    "verbatim_pct": 100.0,
+    "total": 47,
+    "matched": 47,
+    "seams": 0
+  },
+  {
+    "skill": "dogfood-web-qa",
+    "verbatim_pct": 100.0,
+    "total": 27,
+    "matched": 27,
+    "seams": 0
+  },
+  {
+    "skill": "dolphin-texture-pack-material-pass",
+    "verbatim_pct": 100.0,
+    "total": 61,
+    "matched": 61,
+    "seams": 0
+  },
+  {
+    "skill": "drive-modpack-pterodactyl",
+    "verbatim_pct": 100.0,
+    "total": 75,
+    "matched": 75,
+    "seams": 0
+  },
+  {
+    "skill": "dynamic-workflow",
+    "verbatim_pct": 100.0,
+    "total": 168,
+    "matched": 168,
+    "seams": 0
+  },
+  {
+    "skill": "egm-orchestration",
+    "verbatim_pct": 100.0,
+    "total": 109,
+    "matched": 109,
+    "seams": 0
+  },
+  {
+    "skill": "evaluating-llms-harness",
+    "verbatim_pct": 100.0,
+    "total": 31,
+    "matched": 31,
+    "seams": 0
+  },
+  {
+    "skill": "event-driven-bot-signals",
+    "verbatim_pct": 100.0,
+    "total": 17,
+    "matched": 17,
+    "seams": 0
+  },
+  {
+    "skill": "evidence-gated-agent-orchestration",
+    "verbatim_pct": 100.0,
+    "total": 144,
+    "matched": 144,
+    "seams": 0
+  },
+  {
+    "skill": "evidence-gated-preview-deployment",
+    "verbatim_pct": 100.0,
+    "total": 172,
+    "matched": 172,
+    "seams": 0
+  },
+  {
+    "skill": "evidence-gated-repair-loops",
+    "verbatim_pct": 100.0,
+    "total": 140,
+    "matched": 140,
+    "seams": 0
+  },
+  {
+    "skill": "excalidraw",
+    "verbatim_pct": 100.0,
+    "total": 143,
+    "matched": 143,
+    "seams": 0
+  },
+  {
+    "skill": "find-service-domain",
+    "verbatim_pct": 100.0,
+    "total": 36,
+    "matched": 36,
+    "seams": 0
+  },
+  {
+    "skill": "findmy",
+    "verbatim_pct": 100.0,
+    "total": 88,
+    "matched": 88,
+    "seams": 0
+  },
+  {
+    "skill": "forge-1182-locatable-code-generated-structure",
+    "verbatim_pct": 100.0,
+    "total": 45,
+    "matched": 45,
+    "seams": 0
+  },
+  {
+    "skill": "frontend-design-libraries",
+    "verbatim_pct": 100.0,
+    "total": 22,
+    "matched": 22,
+    "seams": 0
+  },
+  {
+    "skill": "gateway-incident-recovery",
+    "verbatim_pct": 100.0,
+    "total": 194,
+    "matched": 194,
+    "seams": 0
+  },
+  {
+    "skill": "gemini-model-builder",
+    "verbatim_pct": 100.0,
+    "total": 47,
+    "matched": 47,
+    "seams": 0
+  },
+  {
+    "skill": "gemini-web-argon-cdp",
+    "verbatim_pct": 100.0,
+    "total": 179,
+    "matched": 179,
+    "seams": 0
+  },
+  {
+    "skill": "gif-search",
+    "verbatim_pct": 100.0,
+    "total": 53,
+    "matched": 53,
+    "seams": 0
+  },
+  {
+    "skill": "git-history-blob-purge",
+    "verbatim_pct": 100.0,
+    "total": 111,
+    "matched": 111,
+    "seams": 0
+  },
+  {
+    "skill": "github-auth",
+    "verbatim_pct": 100.0,
+    "total": 102,
+    "matched": 102,
+    "seams": 0
+  },
+  {
+    "skill": "github-issue-to-pr",
+    "verbatim_pct": 100.0,
+    "total": 39,
+    "matched": 39,
+    "seams": 0
+  },
+  {
+    "skill": "github-issues",
+    "verbatim_pct": 100.0,
+    "total": 150,
+    "matched": 150,
+    "seams": 0
+  },
+  {
+    "skill": "github-readme-documentation",
+    "verbatim_pct": 100.0,
+    "total": 68,
+    "matched": 68,
+    "seams": 0
+  },
+  {
+    "skill": "go-windows-release-av-safety",
+    "verbatim_pct": 100.0,
+    "total": 141,
+    "matched": 141,
+    "seams": 0
+  },
+  {
+    "skill": "google-workspace",
+    "verbatim_pct": 100.0,
+    "total": 141,
+    "matched": 141,
+    "seams": 0
+  },
+  {
+    "skill": "grok-build",
+    "verbatim_pct": 100.0,
+    "total": 142,
+    "matched": 142,
+    "seams": 0
+  },
+  {
+    "skill": "ground-up-web-rebuild",
+    "verbatim_pct": 100.0,
+    "total": 133,
+    "matched": 133,
+    "seams": 0
+  },
+  {
+    "skill": "headless-forge-client-boot-gate",
+    "verbatim_pct": 100.0,
+    "total": 516,
+    "matched": 516,
+    "seams": 0
+  },
+  {
+    "skill": "heartmula",
+    "verbatim_pct": 100.0,
+    "total": 124,
+    "matched": 124,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-agent",
+    "verbatim_pct": 100.0,
+    "total": 133,
+    "matched": 133,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-agent-skill-authoring",
+    "verbatim_pct": 100.0,
+    "total": 153,
+    "matched": 153,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-autonomous-one-shot",
+    "verbatim_pct": 100.0,
+    "total": 137,
+    "matched": 137,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-cli-operational-accuracy",
+    "verbatim_pct": 100.0,
+    "total": 274,
+    "matched": 274,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-dashboard-development",
+    "verbatim_pct": 100.0,
+    "total": 115,
+    "matched": 115,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-desktop-plugins",
+    "verbatim_pct": 100.0,
+    "total": 135,
+    "matched": 135,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-discord-member-events",
+    "verbatim_pct": 100.0,
+    "total": 120,
+    "matched": 120,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-mcp-integration",
+    "verbatim_pct": 100.0,
+    "total": 125,
+    "matched": 125,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-model-builder",
+    "verbatim_pct": 100.0,
+    "total": 56,
+    "matched": 56,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-model-routing",
+    "verbatim_pct": 100.0,
+    "total": 140,
+    "matched": 140,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-operator-stack",
+    "verbatim_pct": 100.0,
+    "total": 113,
+    "matched": 113,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-profile-migration",
+    "verbatim_pct": 100.0,
+    "total": 213,
+    "matched": 213,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-profile-training",
+    "verbatim_pct": 100.0,
+    "total": 138,
+    "matched": 138,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-public-agent-ops",
+    "verbatim_pct": 100.0,
+    "total": 72,
+    "matched": 72,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-rust-port-maintenance",
+    "verbatim_pct": 100.0,
+    "total": 1272,
+    "matched": 1272,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-themes",
+    "verbatim_pct": 100.0,
+    "total": 106,
+    "matched": 106,
+    "seams": 0
+  },
+  {
+    "skill": "hermes-tui-app-development",
+    "verbatim_pct": 100.0,
+    "total": 106,
+    "matched": 106,
+    "seams": 0
+  },
+  {
+    "skill": "himalaya",
+    "verbatim_pct": 100.0,
+    "total": 202,
+    "matched": 202,
+    "seams": 0
+  },
+  {
+    "skill": "historical-baseline-mod-fork",
+    "verbatim_pct": 100.0,
+    "total": 24,
+    "matched": 24,
+    "seams": 0
+  },
+  {
+    "skill": "huggingface-hub",
+    "verbatim_pct": 100.0,
+    "total": 53,
+    "matched": 53,
+    "seams": 0
+  },
+  {
+    "skill": "humanizer",
+    "verbatim_pct": 100.0,
+    "total": 90,
+    "matched": 90,
+    "seams": 0
+  },
+  {
+    "skill": "hyatlas-memory-setup",
+    "verbatim_pct": 100.0,
+    "total": 252,
+    "matched": 252,
+    "seams": 0
+  },
+  {
+    "skill": "hytale-plugin-development",
+    "verbatim_pct": 100.0,
+    "total": 394,
+    "matched": 394,
+    "seams": 0
+  },
+  {
+    "skill": "imessage",
+    "verbatim_pct": 100.0,
+    "total": 60,
+    "matched": 60,
+    "seams": 0
+  },
+  {
+    "skill": "impeccable",
+    "verbatim_pct": 100.0,
+    "total": 62,
+    "matched": 62,
+    "seams": 0
+  },
+  {
+    "skill": "inspecting-hermes-desktop-dom",
+    "verbatim_pct": 100.0,
+    "total": 113,
+    "matched": 113,
+    "seams": 0
+  },
+  {
+    "skill": "java-development",
+    "verbatim_pct": 100.0,
+    "total": 23,
+    "matched": 23,
+    "seams": 0
+  },
+  {
+    "skill": "kanban-worker",
+    "verbatim_pct": 100.0,
+    "total": 135,
+    "matched": 135,
+    "seams": 0
+  },
+  {
+    "skill": "kraken-trader-persona",
+    "verbatim_pct": 100.0,
+    "total": 11,
+    "matched": 11,
+    "seams": 0
+  },
+  {
+    "skill": "kraken-trader-planner",
+    "verbatim_pct": 100.0,
+    "total": 147,
+    "matched": 147,
+    "seams": 0
+  },
+  {
+    "skill": "kraken-trader-tick",
+    "verbatim_pct": 100.0,
+    "total": 178,
+    "matched": 178,
+    "seams": 0
+  },
+  {
+    "skill": "krakencliagent",
+    "verbatim_pct": 100.0,
+    "total": 20,
+    "matched": 20,
+    "seams": 0
+  },
+  {
+    "skill": "krakencliagent-strategy-book",
+    "verbatim_pct": 100.0,
+    "total": 135,
+    "matched": 135,
+    "seams": 0
+  },
+  {
+    "skill": "layered-canvas-animation",
+    "verbatim_pct": 100.0,
+    "total": 146,
+    "matched": 146,
+    "seams": 0
+  },
+  {
+    "skill": "letta-agent",
+    "verbatim_pct": 100.0,
+    "total": 79,
+    "matched": 79,
+    "seams": 0
+  },
+  {
+    "skill": "linux-greeter-login-refused",
+    "verbatim_pct": 100.0,
+    "total": 90,
+    "matched": 90,
+    "seams": 0
+  },
+  {
+    "skill": "live-preview-share",
+    "verbatim_pct": 100.0,
+    "total": 312,
+    "matched": 312,
+    "seams": 0
+  },
+  {
+    "skill": "llama-cpp",
+    "verbatim_pct": 100.0,
+    "total": 209,
+    "matched": 209,
+    "seams": 0
+  },
+  {
+    "skill": "llm-api-provider-verification",
+    "verbatim_pct": 100.0,
+    "total": 219,
+    "matched": 219,
+    "seams": 0
+  },
+  {
+    "skill": "llm-evaluation-harness",
+    "verbatim_pct": 100.0,
+    "total": 4,
+    "matched": 4,
+    "seams": 0
+  },
+  {
+    "skill": "llm-wiki",
+    "verbatim_pct": 100.0,
+    "total": 132,
+    "matched": 132,
+    "seams": 0
+  },
+  {
+    "skill": "local-speech-engine-selection",
+    "verbatim_pct": 100.0,
+    "total": 142,
+    "matched": 142,
+    "seams": 0
+  },
+  {
+    "skill": "macos-computer-use",
+    "verbatim_pct": 100.0,
+    "total": 142,
+    "matched": 142,
+    "seams": 0
+  },
+  {
+    "skill": "manim-video",
+    "verbatim_pct": 100.0,
+    "total": 196,
+    "matched": 196,
+    "seams": 0
+  },
+  {
+    "skill": "maps",
+    "verbatim_pct": 100.0,
+    "total": 129,
+    "matched": 129,
+    "seams": 0
+  },
+  {
+    "skill": "mcpanel-dev",
+    "verbatim_pct": 100.0,
+    "total": 10,
+    "matched": 10,
+    "seams": 0
+  },
+  {
+    "skill": "meeting-action-items",
+    "verbatim_pct": 100.0,
+    "total": 49,
+    "matched": 49,
+    "seams": 0
+  },
+  {
+    "skill": "merge-reconciler",
+    "verbatim_pct": 100.0,
+    "total": 118,
+    "matched": 118,
+    "seams": 0
+  },
+  {
+    "skill": "microsoft-office",
+    "verbatim_pct": 100.0,
+    "total": 122,
+    "matched": 122,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft",
+    "verbatim_pct": 100.0,
+    "total": 120,
+    "matched": 120,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-agent-architecture-review",
+    "verbatim_pct": 100.0,
+    "total": 75,
+    "matched": 75,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-agent-training-architecture",
+    "verbatim_pct": 100.0,
+    "total": 146,
+    "matched": 146,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-ai-simulation-architecture",
+    "verbatim_pct": 100.0,
+    "total": 46,
+    "matched": 46,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-asset-candidate-workflow",
+    "verbatim_pct": 100.0,
+    "total": 240,
+    "matched": 240,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-audit-rollback-quality",
+    "verbatim_pct": 100.0,
+    "total": 115,
+    "matched": 115,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-container-saveddata-forensics",
+    "verbatim_pct": 100.0,
+    "total": 53,
+    "matched": 53,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-mixin-compatibility-diagnostics",
+    "verbatim_pct": 100.0,
+    "total": 166,
+    "matched": 166,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-mod-adoption-review",
+    "verbatim_pct": 100.0,
+    "total": 160,
+    "matched": 160,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-mod-discovery",
+    "verbatim_pct": 100.0,
+    "total": 72,
+    "matched": 72,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-modding",
+    "verbatim_pct": 100.0,
+    "total": 35,
+    "matched": 35,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-modding-development",
+    "verbatim_pct": 100.0,
+    "total": 103,
+    "matched": 103,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-modpack-authoring",
+    "verbatim_pct": 100.0,
+    "total": 253,
+    "matched": 253,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-modpack-curseforge-conversion",
+    "verbatim_pct": 100.0,
+    "total": 105,
+    "matched": 105,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-modpack-server",
+    "verbatim_pct": 100.0,
+    "total": 250,
+    "matched": 250,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-multiloader",
+    "verbatim_pct": 100.0,
+    "total": 413,
+    "matched": 413,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-operator-development",
+    "verbatim_pct": 100.0,
+    "total": 93,
+    "matched": 93,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-packaged-runtime-gates",
+    "verbatim_pct": 100.0,
+    "total": 75,
+    "matched": 75,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-particle-npe-unbound-sprites",
+    "verbatim_pct": 100.0,
+    "total": 141,
+    "matched": 141,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-player-location-recovery",
+    "verbatim_pct": 100.0,
+    "total": 180,
+    "matched": 180,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-player-progress-reset",
+    "verbatim_pct": 100.0,
+    "total": 60,
+    "matched": 60,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-plugin-development",
+    "verbatim_pct": 100.0,
+    "total": 200,
+    "matched": 200,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-quest-book-authoring",
+    "verbatim_pct": 100.0,
+    "total": 90,
+    "matched": 90,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-render-attribution",
+    "verbatim_pct": 100.0,
+    "total": 40,
+    "matched": 40,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-runtime-bug-investigation",
+    "verbatim_pct": 100.0,
+    "total": 488,
+    "matched": 488,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-server-mod-client-safety",
+    "verbatim_pct": 100.0,
+    "total": 265,
+    "matched": 265,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-shop-system-design",
+    "verbatim_pct": 100.0,
+    "total": 42,
+    "matched": 42,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-support-knowledge-research",
+    "verbatim_pct": 100.0,
+    "total": 376,
+    "matched": 376,
+    "seams": 0
+  },
+  {
+    "skill": "minecraft-world-prune-cycle",
+    "verbatim_pct": 100.0,
+    "total": 332,
+    "matched": 332,
+    "seams": 0
+  },
+  {
+    "skill": "mintservers-panel-access",
+    "verbatim_pct": 100.0,
+    "total": 359,
+    "matched": 359,
+    "seams": 0
+  },
+  {
+    "skill": "modded-server-management-guides",
+    "verbatim_pct": 100.0,
+    "total": 369,
+    "matched": 369,
+    "seams": 0
+  },
+  {
+    "skill": "model-fit-preflight",
+    "verbatim_pct": 100.0,
+    "total": 71,
+    "matched": 71,
+    "seams": 0
+  },
+  {
+    "skill": "model-lane-registry",
+    "verbatim_pct": 100.0,
+    "total": 198,
+    "matched": 198,
+    "seams": 0
+  },
+  {
+    "skill": "modern-wiki-architecture",
+    "verbatim_pct": 100.0,
+    "total": 554,
+    "matched": 554,
+    "seams": 0
+  },
+  {
+    "skill": "mui-development",
+    "verbatim_pct": 100.0,
+    "total": 15,
+    "matched": 15,
+    "seams": 0
+  },
+  {
+    "skill": "muse-hermes-bridge",
+    "verbatim_pct": 100.0,
+    "total": 108,
+    "matched": 108,
+    "seams": 0
+  },
+  {
+    "skill": "nano-pdf",
+    "verbatim_pct": 100.0,
+    "total": 27,
+    "matched": 27,
+    "seams": 0
+  },
+  {
+    "skill": "neoforge-1211-mod-build-gates",
+    "verbatim_pct": 100.0,
+    "total": 315,
+    "matched": 315,
+    "seams": 0
+  },
+  {
+    "skill": "neoforge-functional-port",
+    "verbatim_pct": 100.0,
+    "total": 39,
+    "matched": 39,
+    "seams": 0
+  },
+  {
+    "skill": "neoforge-mixin-compat-mod",
+    "verbatim_pct": 100.0,
+    "total": 54,
+    "matched": 54,
+    "seams": 0
+  },
+  {
+    "skill": "nginx-site-management",
+    "verbatim_pct": 100.0,
+    "total": 302,
+    "matched": 302,
+    "seams": 0
+  },
+  {
+    "skill": "no-comments",
+    "verbatim_pct": 100.0,
+    "total": 53,
+    "matched": 53,
+    "seams": 0
+  },
+  {
+    "skill": "node-inspect-debugger",
+    "verbatim_pct": 100.0,
+    "total": 227,
+    "matched": 227,
+    "seams": 0
+  },
+  {
+    "skill": "nookery-rs",
+    "verbatim_pct": 100.0,
+    "total": 291,
+    "matched": 291,
+    "seams": 0
+  },
+  {
+    "skill": "notion",
+    "verbatim_pct": 100.0,
+    "total": 348,
+    "matched": 348,
+    "seams": 0
+  },
+  {
+    "skill": "nyx-management",
+    "verbatim_pct": 100.0,
+    "total": 1233,
+    "matched": 1233,
+    "seams": 0
+  },
+  {
+    "skill": "nyx-standalone-agent",
+    "verbatim_pct": 100.0,
+    "total": 758,
+    "matched": 758,
+    "seams": 0
+  },
+  {
+    "skill": "obscura",
+    "verbatim_pct": 100.0,
+    "total": 96,
+    "matched": 96,
+    "seams": 0
+  },
+  {
+    "skill": "obsidian",
+    "verbatim_pct": 100.0,
+    "total": 30,
+    "matched": 30,
+    "seams": 0
+  },
+  {
+    "skill": "ocr-and-documents",
+    "verbatim_pct": 100.0,
+    "total": 126,
+    "matched": 126,
+    "seams": 0
+  },
+  {
+    "skill": "omp-coding-agent",
+    "verbatim_pct": 100.0,
+    "total": 319,
+    "matched": 319,
+    "seams": 0
+  },
+  {
+    "skill": "omp-system-agent-console",
+    "verbatim_pct": 100.0,
+    "total": 167,
+    "matched": 167,
+    "seams": 0
+  },
+  {
+    "skill": "opencode",
+    "verbatim_pct": 100.0,
+    "total": 42,
+    "matched": 42,
+    "seams": 0
+  },
+  {
+    "skill": "openhue",
+    "verbatim_pct": 100.0,
+    "total": 70,
+    "matched": 70,
+    "seams": 0
+  },
+  {
+    "skill": "operational-ui-candidate-gates",
+    "verbatim_pct": 100.0,
+    "total": 724,
+    "matched": 724,
+    "seams": 0
+  },
+  {
+    "skill": "optional-mod-render-companion-planning",
+    "verbatim_pct": 100.0,
+    "total": 116,
+    "matched": 116,
+    "seams": 0
+  },
+  {
+    "skill": "orchestrated-grok-coding",
+    "verbatim_pct": 100.0,
+    "total": 417,
+    "matched": 417,
+    "seams": 0
+  },
+  {
+    "skill": "orchestrator-route-packs",
+    "verbatim_pct": 100.0,
+    "total": 33,
+    "matched": 33,
+    "seams": 0
+  },
+  {
+    "skill": "p5js",
+    "verbatim_pct": 100.0,
+    "total": 17,
+    "matched": 17,
+    "seams": 0
+  },
+  {
+    "skill": "paired-device-replay-fail-closed",
+    "verbatim_pct": 100.0,
+    "total": 36,
+    "matched": 36,
+    "seams": 0
+  },
+  {
+    "skill": "parallel-crate-build-waves",
+    "verbatim_pct": 100.0,
+    "total": 195,
+    "matched": 195,
+    "seams": 0
+  },
+  {
+    "skill": "parallel-multiwrite-server-edits",
+    "verbatim_pct": 100.0,
+    "total": 89,
+    "matched": 89,
+    "seams": 0
+  },
+  {
+    "skill": "pdf",
+    "verbatim_pct": 100.0,
+    "total": 131,
+    "matched": 131,
+    "seams": 0
+  },
+  {
+    "skill": "petdex",
+    "verbatim_pct": 100.0,
+    "total": 56,
+    "matched": 56,
+    "seams": 0
+  },
+  {
+    "skill": "plan",
+    "verbatim_pct": 100.0,
+    "total": 227,
+    "matched": 227,
+    "seams": 0
+  },
+  {
+    "skill": "playable-catalog-prototype",
+    "verbatim_pct": 100.0,
+    "total": 309,
+    "matched": 309,
+    "seams": 0
+  },
+  {
+    "skill": "polymarket",
+    "verbatim_pct": 100.0,
+    "total": 48,
+    "matched": 48,
+    "seams": 0
+  },
+  {
+    "skill": "popular-web-designs",
+    "verbatim_pct": 100.0,
+    "total": 165,
+    "matched": 165,
+    "seams": 0
+  },
+  {
+    "skill": "powerpoint",
+    "verbatim_pct": 100.0,
+    "total": 12,
+    "matched": 12,
+    "seams": 0
+  },
+  {
+    "skill": "pre-decommission-source-reconciliation",
+    "verbatim_pct": 100.0,
+    "total": 181,
+    "matched": 181,
+    "seams": 0
+  },
+  {
+    "skill": "premium-web-ui-pass",
+    "verbatim_pct": 100.0,
+    "total": 376,
+    "matched": 376,
+    "seams": 0
+  },
+  {
+    "skill": "pretext",
+    "verbatim_pct": 100.0,
+    "total": 155,
+    "matched": 155,
+    "seams": 0
+  },
+  {
+    "skill": "product-price-monitor",
+    "verbatim_pct": 100.0,
+    "total": 62,
+    "matched": 62,
+    "seams": 0
+  },
+  {
+    "skill": "production-change-verification",
+    "verbatim_pct": 100.0,
+    "total": 293,
+    "matched": 293,
+    "seams": 0
+  },
+  {
+    "skill": "production-deployment-operations",
+    "verbatim_pct": 100.0,
+    "total": 464,
+    "matched": 464,
+    "seams": 0
+  },
+  {
+    "skill": "production-static-artifact-publishing",
+    "verbatim_pct": 100.0,
+    "total": 134,
+    "matched": 134,
+    "seams": 0
+  },
+  {
+    "skill": "professional-dashboard-designer",
+    "verbatim_pct": 100.0,
+    "total": 93,
+    "matched": 93,
+    "seams": 0
+  },
+  {
+    "skill": "professional-one-shot-prompts",
+    "verbatim_pct": 100.0,
+    "total": 107,
+    "matched": 107,
+    "seams": 0
+  },
+  {
+    "skill": "project-locations",
+    "verbatim_pct": 100.0,
+    "total": 126,
+    "matched": 126,
+    "seams": 0
+  },
+  {
+    "skill": "project-memory-architecture",
+    "verbatim_pct": 100.0,
+    "total": 210,
+    "matched": 210,
+    "seams": 0
+  },
+  {
+    "skill": "project-publication-copy",
+    "verbatim_pct": 100.0,
+    "total": 73,
+    "matched": 73,
+    "seams": 0
+  },
+  {
+    "skill": "prompt-index-selection-economics",
+    "verbatim_pct": 100.0,
+    "total": 68,
+    "matched": 68,
+    "seams": 0
+  },
+  {
+    "skill": "provider-usage-accounting-investigations",
+    "verbatim_pct": 100.0,
+    "total": 163,
+    "matched": 163,
+    "seams": 0
+  },
+  {
+    "skill": "pterodactyl-crosspanel-full-migration",
+    "verbatim_pct": 100.0,
+    "total": 71,
+    "matched": 71,
+    "seams": 0
+  },
+  {
+    "skill": "pterodactyl-game-server-ops",
+    "verbatim_pct": 100.0,
+    "total": 290,
+    "matched": 290,
+    "seams": 0
+  },
+  {
+    "skill": "public-support-bot-ops",
+    "verbatim_pct": 100.0,
+    "total": 222,
+    "matched": 222,
+    "seams": 0
+  },
+  {
+    "skill": "public-support-hermes-bot-hardening",
+    "verbatim_pct": 100.0,
+    "total": 33,
+    "matched": 33,
+    "seams": 0
+  },
+  {
+    "skill": "publish-private-repo-with-secret-audit",
+    "verbatim_pct": 100.0,
+    "total": 127,
+    "matched": 127,
+    "seams": 0
+  },
+  {
+    "skill": "python-debugpy",
+    "verbatim_pct": 100.0,
+    "total": 288,
+    "matched": 288,
+    "seams": 0
+  },
+  {
+    "skill": "raw-cdp-ui-inspection",
+    "verbatim_pct": 100.0,
+    "total": 538,
+    "matched": 538,
+    "seams": 0
+  },
+  {
+    "skill": "read-only-code-review",
+    "verbatim_pct": 100.0,
+    "total": 215,
+    "matched": 215,
+    "seams": 0
+  },
+  {
+    "skill": "recurring-job-runs",
+    "verbatim_pct": 100.0,
+    "total": 309,
+    "matched": 309,
+    "seams": 0
+  },
+  {
+    "skill": "reddit-reading",
+    "verbatim_pct": 100.0,
+    "total": 90,
+    "matched": 90,
+    "seams": 0
+  },
+  {
+    "skill": "release-artifact-publication",
+    "verbatim_pct": 100.0,
+    "total": 159,
+    "matched": 159,
+    "seams": 0
+  },
+  {
+    "skill": "release-version-continuity",
+    "verbatim_pct": 100.0,
+    "total": 145,
+    "matched": 145,
+    "seams": 0
+  },
+  {
+    "skill": "research-paper-writing",
+    "verbatim_pct": 100.0,
+    "total": 46,
+    "matched": 46,
+    "seams": 0
+  },
+  {
+    "skill": "roku-ecp-control",
+    "verbatim_pct": 100.0,
+    "total": 154,
+    "matched": 154,
+    "seams": 0
+  },
+  {
+    "skill": "rss-feeds",
+    "verbatim_pct": 100.0,
+    "total": 63,
+    "matched": 63,
+    "seams": 0
+  },
+  {
+    "skill": "safe-pterodactyl-crosspanel-staging",
+    "verbatim_pct": 100.0,
+    "total": 23,
+    "matched": 23,
+    "seams": 0
+  },
+  {
+    "skill": "screenshot-ocr-without-vision-tool",
+    "verbatim_pct": 100.0,
+    "total": 48,
+    "matched": 48,
+    "seams": 0
+  },
+  {
+    "skill": "scrollcraft",
+    "verbatim_pct": 100.0,
+    "total": 185,
+    "matched": 185,
+    "seams": 0
+  },
+  {
+    "skill": "sdlc-review",
+    "verbatim_pct": 100.0,
+    "total": 112,
+    "matched": 112,
+    "seams": 0
+  },
+  {
+    "skill": "security-audit-workflow",
+    "verbatim_pct": 100.0,
+    "total": 162,
+    "matched": 162,
+    "seams": 0
+  },
+  {
+    "skill": "segment-anything-model",
+    "verbatim_pct": 100.0,
+    "total": 378,
+    "matched": 378,
+    "seams": 0
+  },
+  {
+    "skill": "send-files-in-chat",
+    "verbatim_pct": 100.0,
+    "total": 13,
+    "matched": 13,
+    "seams": 0
+  },
+  {
+    "skill": "server-app-migration",
+    "verbatim_pct": 100.0,
+    "total": 441,
+    "matched": 441,
+    "seams": 0
+  },
+  {
+    "skill": "service-performance-optimization",
+    "verbatim_pct": 100.0,
+    "total": 297,
+    "matched": 297,
+    "seams": 0
+  },
+  {
+    "skill": "serving-llms-vllm",
+    "verbatim_pct": 100.0,
+    "total": 261,
+    "matched": 261,
+    "seams": 0
+  },
+  {
+    "skill": "session-cache-discipline",
+    "verbatim_pct": 100.0,
+    "total": 19,
+    "matched": 19,
+    "seams": 0
+  },
+  {
+    "skill": "session-librarian",
+    "verbatim_pct": 100.0,
+    "total": 89,
+    "matched": 89,
+    "seams": 0
+  },
+  {
+    "skill": "shopify-storefront-stock",
+    "verbatim_pct": 100.0,
+    "total": 58,
+    "matched": 58,
+    "seams": 0
+  },
+  {
+    "skill": "sidecar-orchestration",
+    "verbatim_pct": 100.0,
+    "total": 54,
+    "matched": 54,
+    "seams": 0
+  },
+  {
+    "skill": "sketch",
+    "verbatim_pct": 100.0,
+    "total": 146,
+    "matched": 146,
+    "seams": 0
+  },
+  {
+    "skill": "skill-authoring",
+    "verbatim_pct": 100.0,
+    "total": 156,
+    "matched": 156,
+    "seams": 0
+  },
+  {
+    "skill": "skill-cache-cost-optimization",
+    "verbatim_pct": 100.0,
+    "total": 130,
+    "matched": 130,
+    "seams": 0
+  },
+  {
+    "skill": "skill-library-curation",
+    "verbatim_pct": 100.0,
+    "total": 125,
+    "matched": 125,
+    "seams": 0
+  },
+  {
+    "skill": "social-platform-ui-rebuilds",
+    "verbatim_pct": 100.0,
+    "total": 207,
+    "matched": 207,
+    "seams": 0
+  },
+  {
+    "skill": "songsee",
+    "verbatim_pct": 100.0,
+    "total": 50,
+    "matched": 50,
+    "seams": 0
+  },
+  {
+    "skill": "songwriting-and-ai-music",
+    "verbatim_pct": 100.0,
+    "total": 224,
+    "matched": 224,
+    "seams": 0
+  },
+  {
+    "skill": "spike",
+    "verbatim_pct": 100.0,
+    "total": 125,
+    "matched": 125,
+    "seams": 0
+  },
+  {
+    "skill": "sqlite-snapshot-merge",
+    "verbatim_pct": 100.0,
+    "total": 72,
+    "matched": 72,
+    "seams": 0
+  },
+  {
+    "skill": "staff-guide-embed-publishing",
+    "verbatim_pct": 100.0,
+    "total": 130,
+    "matched": 130,
+    "seams": 0
+  },
+  {
+    "skill": "standalone-minecraft-modpack-testing",
+    "verbatim_pct": 100.0,
+    "total": 47,
+    "matched": 47,
+    "seams": 0
+  },
+  {
+    "skill": "stripe-integration-guidance",
+    "verbatim_pct": 100.0,
+    "total": 66,
+    "matched": 66,
+    "seams": 0
+  },
+  {
+    "skill": "systematic-debugging",
+    "verbatim_pct": 100.0,
+    "total": 369,
+    "matched": 369,
+    "seams": 0
+  },
+  {
+    "skill": "teams-meeting-pipeline",
+    "verbatim_pct": 100.0,
+    "total": 73,
+    "matched": 73,
+    "seams": 0
+  },
+  {
+    "skill": "tectonic-agents-dev",
+    "verbatim_pct": 100.0,
+    "total": 129,
+    "matched": 129,
+    "seams": 0
+  },
+  {
+    "skill": "test-driven-development",
+    "verbatim_pct": 100.0,
+    "total": 378,
+    "matched": 378,
+    "seams": 0
+  },
+  {
+    "skill": "third-party-agent-adoption-review",
+    "verbatim_pct": 100.0,
+    "total": 334,
+    "matched": 334,
+    "seams": 0
+  },
+  {
+    "skill": "three-stage-orchestration",
+    "verbatim_pct": 100.0,
+    "total": 68,
+    "matched": 68,
+    "seams": 0
+  },
+  {
+    "skill": "threejs-3d-generator",
+    "verbatim_pct": 100.0,
+    "total": 81,
+    "matched": 81,
+    "seams": 0
+  },
+  {
+    "skill": "threejs-aaa-graphics-builder",
+    "verbatim_pct": 100.0,
+    "total": 29,
+    "matched": 29,
+    "seams": 0
+  },
+  {
+    "skill": "threejs-aaa-vfx-builder",
+    "verbatim_pct": 100.0,
+    "total": 45,
+    "matched": 45,
+    "seams": 0
+  },
+  {
+    "skill": "threejs-audio-generator",
+    "verbatim_pct": 100.0,
+    "total": 47,
+    "matched": 47,
+    "seams": 0
+  },
+  {
+    "skill": "threejs-debug-profiler",
+    "verbatim_pct": 100.0,
+    "total": 12,
+    "matched": 12,
+    "seams": 0
+  },
+  {
+    "skill": "threejs-game-director",
+    "verbatim_pct": 100.0,
+    "total": 52,
+    "matched": 52,
+    "seams": 0
+  },
+  {
+    "skill": "threejs-game-ui-designer",
+    "verbatim_pct": 100.0,
+    "total": 19,
+    "matched": 19,
+    "seams": 0
+  },
+  {
+    "skill": "threejs-gameplay-systems",
+    "verbatim_pct": 100.0,
+    "total": 36,
+    "matched": 36,
+    "seams": 0
+  },
+  {
+    "skill": "threejs-image-generator",
+    "verbatim_pct": 100.0,
+    "total": 61,
+    "matched": 61,
+    "seams": 0
+  },
+  {
+    "skill": "threejs-qa-release",
+    "verbatim_pct": 100.0,
+    "total": 34,
+    "matched": 34,
+    "seams": 0
+  },
+  {
+    "skill": "token-themed-static-wiki",
+    "verbatim_pct": 100.0,
+    "total": 108,
+    "matched": 108,
+    "seams": 0
+  },
+  {
+    "skill": "touchdesigner-mcp",
+    "verbatim_pct": 100.0,
+    "total": 8,
+    "matched": 8,
+    "seams": 0
+  },
+  {
+    "skill": "tui-widgets",
+    "verbatim_pct": 100.0,
+    "total": 111,
+    "matched": 111,
+    "seams": 0
+  },
+  {
+    "skill": "ui-motion-flow",
+    "verbatim_pct": 100.0,
+    "total": 144,
+    "matched": 144,
+    "seams": 0
+  },
+  {
+    "skill": "ultracode",
+    "verbatim_pct": 100.0,
+    "total": 16,
+    "matched": 16,
+    "seams": 0
+  },
+  {
+    "skill": "unslop",
+    "verbatim_pct": 100.0,
+    "total": 182,
+    "matched": 182,
+    "seams": 0
+  },
+  {
+    "skill": "upstream-parity-port",
+    "verbatim_pct": 100.0,
+    "total": 407,
+    "matched": 407,
+    "seams": 0
+  },
+  {
+    "skill": "venary-admin-api",
+    "verbatim_pct": 100.0,
+    "total": 29,
+    "matched": 29,
+    "seams": 0
+  },
+  {
+    "skill": "venary-admin-api-keys-ops",
+    "verbatim_pct": 100.0,
+    "total": 54,
+    "matched": 54,
+    "seams": 0
+  },
+  {
+    "skill": "venary-aio-deployment",
+    "verbatim_pct": 100.0,
+    "total": 804,
+    "matched": 804,
+    "seams": 0
+  },
+  {
+    "skill": "venary-feature-activation",
+    "verbatim_pct": 100.0,
+    "total": 119,
+    "matched": 119,
+    "seams": 0
+  },
+  {
+    "skill": "venix-minecraft-ops",
+    "verbatim_pct": 100.0,
+    "total": 55,
+    "matched": 55,
+    "seams": 0
+  },
+  {
+    "skill": "verification-before-claiming-done",
+    "verbatim_pct": 100.0,
+    "total": 1333,
+    "matched": 1333,
+    "seams": 0
+  },
+  {
+    "skill": "verified-command-procedures",
+    "verbatim_pct": 100.0,
+    "total": 82,
+    "matched": 82,
+    "seams": 0
+  },
+  {
+    "skill": "verify-before-build",
+    "verbatim_pct": 100.0,
+    "total": 124,
+    "matched": 124,
+    "seams": 0
+  },
+  {
+    "skill": "vllm-serving",
+    "verbatim_pct": 100.0,
+    "total": 33,
+    "matched": 33,
+    "seams": 0
+  },
+  {
+    "skill": "vllm-serving-compat-shim",
+    "verbatim_pct": 100.0,
+    "total": 8,
+    "matched": 8,
+    "seams": 0
+  },
+  {
+    "skill": "voice-first-assistant-ui",
+    "verbatim_pct": 100.0,
+    "total": 87,
+    "matched": 87,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-agent-catalog",
+    "verbatim_pct": 100.0,
+    "total": 41,
+    "matched": 41,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-dev-repo-backup",
+    "verbatim_pct": 100.0,
+    "total": 137,
+    "matched": 137,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-discord-bot-ownership",
+    "verbatim_pct": 100.0,
+    "total": 111,
+    "matched": 111,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-house-style",
+    "verbatim_pct": 100.0,
+    "total": 209,
+    "matched": 209,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-jarvis-ops",
+    "verbatim_pct": 100.0,
+    "total": 76,
+    "matched": 76,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-mcp-live-data-integrity",
+    "verbatim_pct": 100.0,
+    "total": 666,
+    "matched": 666,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-mod-build-workflow",
+    "verbatim_pct": 100.0,
+    "total": 61,
+    "matched": 61,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-multiloader-runtime-evidence-gate",
+    "verbatim_pct": 100.0,
+    "total": 93,
+    "matched": 93,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-network",
+    "verbatim_pct": 100.0,
+    "total": 37,
+    "matched": 37,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-server-list-discord-post",
+    "verbatim_pct": 100.0,
+    "total": 245,
+    "matched": 245,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-server-utilities-development",
+    "verbatim_pct": 100.0,
+    "total": 59,
+    "matched": 59,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-socialforge-workflow",
+    "verbatim_pct": 100.0,
+    "total": 131,
+    "matched": 131,
+    "seams": 0
+  },
+  {
+    "skill": "vonix-webapp",
+    "verbatim_pct": 100.0,
+    "total": 1118,
+    "matched": 1118,
+    "seams": 0
+  },
+  {
+    "skill": "vonixguardian-architecture",
+    "verbatim_pct": 100.0,
+    "total": 414,
+    "matched": 414,
+    "seams": 0
+  },
+  {
+    "skill": "vonixguardian-development",
+    "verbatim_pct": 100.0,
+    "total": 90,
+    "matched": 90,
+    "seams": 0
+  },
+  {
+    "skill": "vonixguardian-stable-release-cut",
+    "verbatim_pct": 100.0,
+    "total": 113,
+    "matched": 113,
+    "seams": 0
+  },
+  {
+    "skill": "vps-disk-cleanup",
+    "verbatim_pct": 100.0,
+    "total": 182,
+    "matched": 182,
+    "seams": 0
+  },
+  {
+    "skill": "web-design-from-reference",
+    "verbatim_pct": 100.0,
+    "total": 79,
+    "matched": 79,
+    "seams": 0
+  },
+  {
+    "skill": "weekly-review-planning",
+    "verbatim_pct": 100.0,
+    "total": 43,
+    "matched": 43,
+    "seams": 0
+  },
+  {
+    "skill": "weights-and-biases",
+    "verbatim_pct": 100.0,
+    "total": 452,
+    "matched": 452,
+    "seams": 0
+  },
+  {
+    "skill": "windows-native-tool-hosting",
+    "verbatim_pct": 100.0,
+    "total": 376,
+    "matched": 376,
+    "seams": 0
+  },
+  {
+    "skill": "windows-system-diagnostics",
+    "verbatim_pct": 100.0,
+    "total": 42,
+    "matched": 42,
+    "seams": 0
+  },
+  {
+    "skill": "youtube-content",
+    "verbatim_pct": 100.0,
+    "total": 60,
+    "matched": 60,
+    "seams": 0
+  },
+  {
+    "skill": "youtube-full",
+    "verbatim_pct": 100.0,
+    "total": 147,
+    "matched": 147,
+    "seams": 0
+  },
+  {
+    "skill": "yuanbao",
+    "verbatim_pct": 100.0,
+    "total": 69,
+    "matched": 69,
+    "seams": 0
+  },
+  {
+    "skill": "zeon-console-ops",
+    "verbatim_pct": 100.0,
+    "total": 608,
+    "matched": 608,
+    "seams": 0
+  },
+  {
+    "skill": "zeon-console-surface-authoring",
+    "verbatim_pct": 100.0,
+    "total": 627,
+    "matched": 627,
+    "seams": 0
+  },
+  {
+    "skill": "zeon-skill-authoring",
+    "verbatim_pct": 100.0,
+    "total": 162,
+    "matched": 162,
+    "seams": 0
+  }
+]

@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0.0",
+  "pin_id": "PROJECT-123-P1",
+  "supersedes_pin_id": null,
+  "created_at": "2026-01-01T00:00:00Z",
+  "ticket": {
+    "ticket_id": "PROJECT-123",
+    "domain": "replace-with-domain",
+    "work_type": "implement",
+    "acceptance_profile": "PROFILE-v1",
+    "requirements": [{"id": "R1", "property": "Observable required property.", "gate_ids": ["gate-id"]}],
+    "risk_class": "R2"
+  },
+  "repository": {
+    "root": "/absolute/repository/path",
+    "base_commit": "0000000",
+    "candidate_commit": null,
+    "tree_digest": "sha256:replace",
+    "dirty_allowed": true
+  },
+  "scope": {"allow_paths": ["src/"], "deny_paths": [".env"]},
+  "authority": {
+    "mutate_files": true,
+    "run_tests": true,
+    "network_read": false,
+    "production_mutation": false,
+    "destructive_operation": false,
+    "publish": false,
+    "billing_enablement": false,
+    "approval_reference": null
+  },
+  "knowledge": {
+    "decisions": [],
+    "invariants": [{"id": "I1", "statement": "Protected invariant.", "authority": "R1"}],
+    "observed_facts": [],
+    "hypotheses": []
+  },
+  "prior_attempts": [],
+  "artifacts": [],
+  "pin_digest": "sha256:compute-over-canonical-json-with-this-field-omitted"
+}

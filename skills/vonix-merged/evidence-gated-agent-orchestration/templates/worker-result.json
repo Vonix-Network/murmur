@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0.0",
+  "result_id": "PROJECT-123-W1",
+  "ticket_id": "PROJECT-123",
+  "pin_id": "PROJECT-123-P1",
+  "pin_digest": "sha256:replace",
+  "candidate_digest": "sha256:replace",
+  "role": "worker",
+  "worker": {"session_id": "id", "model": "model", "provider": "provider", "model_family": "family"},
+  "status": "candidate_complete",
+  "changed_files": ["src/example"],
+  "requirements": [{"id": "R1", "disposition": "satisfied", "evidence_ids": ["E1"]}],
+  "evidence": [{
+    "id": "E1",
+    "gate_id": "gate-id",
+    "command_or_probe": "exact command or probe",
+    "target": "cwd/target/environment",
+    "outcome": "pass",
+    "exit_code": 0,
+    "candidate_digest": "sha256:replace",
+    "artifact": {"uri": "artifacts/E1.log", "digest": "sha256:replace"}
+  }],
+  "assumptions": [],
+  "unresolved": [],
+  "confidence": {"overall": 0.9, "lowest_area": "implementation"},
+  "side_effects": [{"kind": "file_write", "target": "allow-listed paths", "result": "candidate only"}],
+  "recommended_next_action": "independent_acceptance"
+}

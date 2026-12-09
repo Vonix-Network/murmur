@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="color-scheme" content="dark">
+<title>Tectonic Agents — Deployment Architecture · Private Discussion Brief</title>
+<style>
+:root{
+  --bg:#04070c; --bg-lift:#080d15; --panel:#0b111a; --panel-2:#101822;
+  --hair:#17222f; --hair-2:#22303f; --hair-3:#2e4053;
+  --ink:#e2ecf7; --ink-15:#b9c9db; --ink-2:#93a8bd; --ink-3:#7a93ad; --ink-4:#738ca6;
+  --cy:#2ff0e4; --cy-dk:#0a5f5b; --cy-gl:rgba(47,240,228,.5);
+  --am:#ffb340; --am-dk:#7d5410;
+  --rd:#ff5468; --rd-dk:#7a1c27;
+  --gr:#3fe98a; --gr-dk:#12603a;
+  --vi:#a582ff; --vi-dk:#4a3494;
+  --mono:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;
+  --sans:ui-sans-serif,system-ui,-apple-system,'Inter','Segoe UI',Roboto,sans-serif;
+  --ease:cubic-bezier(.16,.84,.24,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.66 var(--sans);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+.aurora{position:fixed;inset:0;z-index:0;pointer-events:none;background:
+  radial-gradient(1150px 980px at 18% 34%, rgba(15,95,91,.42) 0%, transparent 68%),
+  radial-gradient(1000px 620px at 92% -6%, rgba(74,52,148,.36) 0%, transparent 60%),
+  radial-gradient(1300px 640px at 46% 26%, rgba(12,74,80,.24) 0%, transparent 68%)}
+.scanlines{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.05;background:repeating-linear-gradient(180deg,#fff 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
+.vignette{position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse 108% 78% at 50% 42%, transparent 52%, rgba(2,4,8,.82) 100%)}
+.wrap{position:relative;z-index:3;max-width:1180px;margin:0 auto;padding:0 22px 100px}
+.bar{position:sticky;top:0;z-index:20;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 18px;padding:12px 14px;border:1px solid var(--hair-2);border-radius:14px;background:rgba(8,13,21,.9);backdrop-filter:blur(16px)}
+.bar a{color:var(--ink-3);text-decoration:none;font:600 10.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:8px 10px;border-radius:8px;border:1px solid transparent}
+.bar a:hover{color:var(--cy);border-color:var(--hair-2);background:rgba(47,240,228,.04)}
+.grow{flex:1}
+.pill{font:700 9.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:7px 10px;border-radius:999px;border:1px solid var(--hair-2);color:var(--ink-3);background:rgba(16,24,34,.7)}
+.pill.ok{color:var(--gr);border-color:rgba(63,233,138,.35);background:rgba(18,96,58,.18)}
+.pill.warn{color:var(--am);border-color:rgba(255,179,64,.35);background:rgba(125,84,16,.18)}
+.pill.bad{color:var(--rd);border-color:rgba(255,84,104,.35);background:rgba(122,28,39,.18)}
+.pill.info{color:var(--cy);border-color:rgba(47,240,228,.28);background:rgba(10,95,91,.18)}
+.hero{margin:28px 0 26px;padding:28px 26px;border:1px solid var(--hair-2);border-radius:20px;background:linear-gradient(180deg, rgba(16,24,34,.92), rgba(8,13,21,.88));position:relative;overflow:hidden}
+.hero:before{content:"";position:absolute;inset:auto -20% -40% 40%;height:220px;background:radial-gradient(circle, rgba(47,240,228,.14), transparent 70%);pointer-events:none}
+.kicker{font:700 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--cy);margin-bottom:12px}
+h1{font:750 34px/1.12 var(--sans);letter-spacing:-.03em;margin:0 0 12px;max-width:18ch}
+.lede{color:var(--ink-15);font-size:16.5px;line-height:1.7;max-width:68ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.grid{display:grid;gap:14px}
+.grid.2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid.3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid.4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:980px){.grid.2,.grid.3,.grid.4{grid-template-columns:1fr}}
+section{margin:34px 0}
+.sec-h{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--hair)}
+.sec-h h2{font:750 20px/1.2 var(--sans);letter-spacing:-.02em}
+.sec-h .tag{font:700 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.card{border:1px solid var(--hair-2);border-radius:16px;background:rgba(11,17,26,.92);padding:16px 16px 14px}
+.card h3{font:700 14px/1.3 var(--sans);margin:0 0 8px;color:var(--ink)}
+.card p,.card li{color:var(--ink-2);font-size:13.8px}
+.card ul{margin:8px 0 0 18px}
+.card code,.mono{font-family:var(--mono);font-size:12px}
+.stat{padding:14px 14px 12px;border-radius:14px;border:1px solid var(--hair-2);background:linear-gradient(180deg, rgba(16,24,34,.95), rgba(8,13,21,.9))}
+.stat .lbl{font:700 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-bottom:8px}
+.stat .val{font:750 22px/1.1 var(--sans);letter-spacing:-.02em}
+.stat .sub{margin-top:6px;color:var(--ink-3);font-size:12.5px}
+.ok{color:var(--gr)}.warn{color:var(--am)}.bad{color:var(--rd)}.cy{color:var(--cy)}.vi{color:var(--vi)}
+table{width:100%;border-collapse:collapse;font-size:13.2px}
+th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--hair);vertical-align:top}
+th{font:700 10.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+td{color:var(--ink-15)}
+tr:last-child td{border-bottom:0}
+.badge{display:inline-block;font:700 10px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:5px 8px;border-radius:999px;border:1px solid var(--hair-2)}
+.badge.gr{color:var(--gr);border-color:rgba(63,233,138,.35);background:rgba(18,96,58,.15)}
+.badge.am{color:var(--am);border-color:rgba(255,179,64,.35);background:rgba(125,84,16,.15)}
+.badge.rd{color:var(--rd);border-color:rgba(255,84,104,.35);background:rgba(122,28,39,.15)}
+.badge.cy{color:var(--cy);border-color:rgba(47,240,228,.3);background:rgba(10,95,91,.15)}
+.badge.vi{color:var(--vi);border-color:rgba(165,130,255,.3);background:rgba(74,52,148,.18)}
+.flow{overflow-x:auto;border:1px solid var(--hair-2);border-radius:16px;background:rgba(8,13,21,.88);padding:12px}
+.flow svg{display:block;min-width:980px;width:100%;height:auto}
+.callout{border-left:3px solid var(--cy);background:rgba(10,95,91,.12);padding:12px 14px;border-radius:0 12px 12px 0;margin:12px 0;color:var(--ink-15)}
+.callout.warn{border-left-color:var(--am);background:rgba(125,84,16,.12)}
+.callout.bad{border-left-color:var(--rd);background:rgba(122,28,39,.12)}
+.callout strong{color:var(--ink)}
+.cols{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+.list-tight li{margin:4px 0}
+.foot{margin-top:40px;padding-top:16px;border-top:1px solid var(--hair);display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;color:var(--ink-4);font:600 11px/1.4 var(--mono);letter-spacing:.06em}
+.note{font-size:12.5px;color:var(--ink-3)}
+.phase{display:flex;gap:10px;align-items:stretch}
+.phase .n{flex:0 0 42px;display:flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid rgba(47,240,228,.28);background:rgba(10,95,91,.15);color:var(--cy);font:750 16px/1 var(--mono)}
+.phase .b{flex:1}
+.hr{height:1px;background:var(--hair);margin:18px 0}
+.kbd{font:700 11px/1 var(--mono);padding:3px 6px;border-radius:6px;border:1px solid var(--hair-2);background:rgba(16,24,34,.9);color:var(--ink-15)}
+.two-tone{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:700px){.two-tone{grid-template-columns:1fr}}
+.yes{border-color:rgba(63,233,138,.28)!important}
+.no{border-color:rgba(255,84,104,.28)!important}
+.partial{border-color:rgba(255,179,64,.28)!important}
+</style>
+</head>
+<body>
+<div class="aurora"></div>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+<div class="wrap">
+  <nav class="bar">
+    <a href="#top">Top</a>
+    <a href="#map">System map</a>
+    <a href="#storage">Storage split</a>
+    <a href="#tenant">Tenant lifecycle</a>
+    <a href="#boot">Boot tests</a>
+    <a href="#scale">Multi-host scale</a>
+    <a href="#pricing">Pricing economics</a>
+    <a href="#product">Product rules</a>
+    <a href="#gaps">Gaps</a>
+    <a href="#discuss">Discuss</a>
+    <span class="grow"></span>
+    <span class="pill info">PRIVATE · NOINDEX</span>
+    <span class="pill warn">DISCUSSION BRIEF</span>
+    <a href="/site_details.html">Site details</a>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="kicker">Tectonic Agents · Deployment Architecture</div>
+    <h1>How the whole machine is supposed to run — and scale.</h1>
+    <p class="lede">
+      Private operator brief for discussion. Covers control-plane, per-tenant Hermes, VonixStorage (HDD/NFS),
+      locked temporary NVMe for boot tests, multi-host placement, credit economics (2.5×–4×), and the product rules
+      that marketing must show: <strong>no BYOK in view</strong>, <strong>Inactive</strong> without subscription.
+    </p>
+    <div class="meta">
+      <span class="pill ok">CP + dashboard live</span>
+      <span class="pill info">NFS homes: design-ready</span>
+      <span class="pill warn">Multi-host registry: not coded</span>
+      <span class="pill">Rev · 2026-07-27 13:29 UTC</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="sec-h"><h2>Executive snapshot</h2><span class="tag">One screen</span></div>
+    <div class="grid 4">
+      <div class="stat"><div class="lbl">Public product</div><div class="val cy">Hermes agents</div><div class="sub">Learning operators for MC + Discord</div></div>
+      <div class="stat"><div class="lbl">Compute today</div><div class="val">1 host</div><div class="sub">CP + tenants co-located (servercheap)</div></div>
+      <div class="stat"><div class="lbl">Shared FS</div><div class="val gr">~1 TB NFS</div><div class="sub">/mnt/vonix-storage → 10.77.77.2</div></div>
+      <div class="stat"><div class="lbl">Entry storage story</div><div class="val am">10 GB NVMe</div><div class="sub">Temp test disk · ~$10 Starter class</div></div>
+    </div>
+    <div class="callout" style="margin-top:14px">
+      <strong>Doctrine in one line:</strong> durable homes/profiles on external HDD (VonixStorage); temporary test/world I/O on local NVMe with hard quotas; Postgres/sockets/scratch local; multi-device + multi-VPS via placement registry — not ad-hoc paths.
+    </div>
+  </section>
+
+  <section id="map">
+    <div class="sec-h"><h2>System map</h2><span class="tag">Topology</span></div>
+    <div class="flow">
+      <svg viewBox="0 0 1100 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tectonic Agents deployment architecture flowchart">
+        <defs>
+          <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#12353a"/><stop offset="100%" stop-color="#0b111a"/></linearGradient>
+          <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2a1f4a"/><stop offset="100%" stop-color="#0b111a"/></linearGradient>
+          <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3a2a10"/><stop offset="100%" stop-color="#0b111a"/></linearGradient>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7a93ad"/></marker>
+        </defs>
+        <rect width="1100" height="520" fill="#060a10"/>
+        <text x="28" y="36" fill="#2ff0e4" font-family="ui-monospace,monospace" font-size="12" letter-spacing="2">LIVE TOPOLOGY · VONIXWEBSERVER + STORAGE VPS</text>
+
+        <!-- Users -->
+        <rect x="40" y="70" width="160" height="70" rx="12" fill="url(#g1)" stroke="#2e4053"/>
+        <text x="120" y="100" text-anchor="middle" fill="#e2ecf7" font-family="Inter,sans-serif" font-size="14" font-weight="700">Operators</text>
+        <text x="120" y="120" text-anchor="middle" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="11">Browser · Discord</text>
+
+        <!-- Edge -->
+        <rect x="260" y="70" width="200" height="70" rx="12" fill="url(#g2)" stroke="#2e4053"/>
+        <text x="360" y="100" text-anchor="middle" fill="#e2ecf7" font-family="Inter,sans-serif" font-size="14" font-weight="700">Edge / TLS</text>
+        <text x="360" y="120" text-anchor="middle" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="11">CF · nginx · LE</text>
+
+        <!-- CP -->
+        <rect x="520" y="55" width="250" height="100" rx="14" fill="url(#g1)" stroke="#2ff0e4"/>
+        <text x="645" y="90" text-anchor="middle" fill="#2ff0e4" font-family="ui-monospace,monospace" font-size="11">CONTROL PLANE</text>
+        <text x="645" y="112" text-anchor="middle" fill="#e2ecf7" font-family="Inter,sans-serif" font-size="15" font-weight="700">Rust/Axum :8088</text>
+        <text x="645" y="132" text-anchor="middle" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="11">auth · billing · placement</text>
+
+        <!-- Dashboard -->
+        <rect x="820" y="55" width="240" height="100" rx="14" fill="url(#g2)" stroke="#a582ff"/>
+        <text x="940" y="90" text-anchor="middle" fill="#a582ff" font-family="ui-monospace,monospace" font-size="11">DASHBOARD</text>
+        <text x="940" y="112" text-anchor="middle" fill="#e2ecf7" font-family="Inter,sans-serif" font-size="15" font-weight="700">Next/MUI :3400</text>
+        <text x="940" y="132" text-anchor="middle" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="11">tenant console</text>
+
+        <!-- Postgres -->
+        <rect x="520" y="190" width="250" height="78" rx="12" fill="#0b111a" stroke="#ffb340"/>
+        <text x="645" y="222" text-anchor="middle" fill="#ffb340" font-family="ui-monospace,monospace" font-size="11">POSTGRES 16 · LOCAL NVMe</text>
+        <text x="645" y="244" text-anchor="middle" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="11">RLS multi-tenant · never on NFS</text>
+
+        <!-- Tenant runtime -->
+        <rect x="40" y="300" width="500" height="170" rx="16" fill="#0b111a" stroke="#22303f"/>
+        <text x="60" y="328" fill="#2ff0e4" font-family="ui-monospace,monospace" font-size="11">COMPUTE HOST · TENANT RUNTIME</text>
+        <rect x="60" y="348" width="210" height="96" rx="10" fill="url(#g1)" stroke="#2e4053"/>
+        <text x="165" y="380" text-anchor="middle" fill="#e2ecf7" font-family="Inter,sans-serif" font-size="13" font-weight="700">tecton-tenant@UUID</text>
+        <text x="165" y="400" text-anchor="middle" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="11">Hermes runtime</text>
+        <text x="165" y="420" text-anchor="middle" fill="#7a93ad" font-family="ui-monospace,monospace" font-size="10">/run/.../hermes.sock</text>
+        <rect x="290" y="348" width="220" height="96" rx="10" fill="url(#g3)" stroke="#ffb340"/>
+        <text x="400" y="380" text-anchor="middle" fill="#ffb340" font-family="ui-monospace,monospace" font-size="11">LOCAL NVMe SCRATCH</text>
+        <text x="400" y="400" text-anchor="middle" fill="#e2ecf7" font-family="Inter,sans-serif" font-size="13" font-weight="700">10 GB test budget</text>
+        <text x="400" y="420" text-anchor="middle" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="10">worlds · hardlinks · boot jobs</text>
+
+        <!-- Storage VPS -->
+        <rect x="580" y="300" width="480" height="170" rx="16" fill="#0b111a" stroke="#22303f"/>
+        <text x="600" y="328" fill="#3fe98a" font-family="ui-monospace,monospace" font-size="11">VONIXSTORAGE · HDD / NFS</text>
+        <rect x="600" y="348" width="200" height="96" rx="10" fill="url(#g1)" stroke="#3fe98a"/>
+        <text x="700" y="380" text-anchor="middle" fill="#3fe98a" font-family="ui-monospace,monospace" font-size="11">DURABLE HOMES</text>
+        <text x="700" y="400" text-anchor="middle" fill="#e2ecf7" font-family="Inter,sans-serif" font-size="13" font-weight="700">profiles · skills</text>
+        <text x="700" y="420" text-anchor="middle" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="10">memory · configs · logs</text>
+        <rect x="820" y="348" width="210" height="96" rx="10" fill="url(#g2)" stroke="#a582ff"/>
+        <text x="925" y="380" text-anchor="middle" fill="#a582ff" font-family="ui-monospace,monospace" font-size="11">ARTIFACTS / BACKUPS</text>
+        <text x="925" y="400" text-anchor="middle" fill="#e2ecf7" font-family="Inter,sans-serif" font-size="13" font-weight="700">CAS packs · reports</text>
+        <text x="925" y="420" text-anchor="middle" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="10">write-once · multi-device ready</text>
+
+        <!-- arrows -->
+        <path d="M200 105 H255" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <path d="M460 105 H515" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <path d="M770 105 H815" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <path d="M645 155 V185" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <path d="M560 300 V268" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <path d="M290 268 H400 V300" stroke="#7a93ad" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+        <path d="M540 390 H575" stroke="#3fe98a" stroke-width="1.5" marker-end="url(#arr)"/>
+        <text x="555" y="382" fill="#3fe98a" font-family="ui-monospace,monospace" font-size="10">bind/home</text>
+        <text x="40" y="500" fill="#738ca6" font-family="ui-monospace,monospace" font-size="11">Invariant: one active compute placement · one primary storage allocation · fail-closed if storage down</text>
+      </svg>
+    </div>
+    <div class="grid 3" style="margin-top:14px">
+      <article class="card"><h3>Control plane owns truth</h3><p>Auth, entitlements, credit wallet, provision jobs, placement records. Workers produce candidates; CP accepts state. Agent hosts never receive DB/KEK/Stripe.</p></article>
+      <article class="card"><h3>Tenant = UUID unit + slug home</h3><p><code>tecton-tenant@&lt;uuid&gt;</code> · <code>HERMES_HOME</code> may bind to NFS home · sockets always under <code>/run/tecton/tenants/&lt;uuid&gt;/</code>.</p></article>
+      <article class="card"><h3>VonixStorage is service FS</h3><p>Not backups-only. Homes, artifacts, reports, cold trees. Live MC worlds and Postgres stay local NVMe.</p></article>
+    </div>
+  </section>
+
+  <section id="storage">
+    <div class="sec-h"><h2>Storage split — think in dollars of disk</h2><span class="tag">10 GB NVMe · HDD external</span></div>
+    <div class="callout warn">
+      <strong>Owner rule:</strong> server testing runs on a <strong>locked 10 GB NVMe</strong> budget for the ~$10 Starter class.
+      That is a temporary, high-IOPS working set — not infinite world storage. Durable learning state lives on external HDD (VonixStorage) with quotas.
+    </div>
+    <div class="two-tone" style="margin-top:12px">
+      <article class="card yes">
+        <h3 class="ok">Put on local NVMe (temp / hot)</h3>
+        <ul class="list-tight">
+          <li>Boot-test worlds &amp; region files</li>
+          <li>Job CWD + JVM unpack dirs</li>
+          <li>Hardlink jar cache (same FS as jobs)</li>
+          <li>Unix sockets, Postgres, active binaries</li>
+          <li><strong>Hard cap example: 10 GB / Starter tenant</strong></li>
+        </ul>
+      </article>
+      <article class="card yes">
+        <h3 class="ok">Put on HDD / NFS (durable / cold-warm)</h3>
+        <ul class="list-tight">
+          <li>Hermes profile homes (memory, skills, config)</li>
+          <li>Uploaded packs as RO CAS objects</li>
+          <li>Boot reports / logs after job Done</li>
+          <li>Backups, archives, multi-device homes later</li>
+          <li>Product-visible quota separate from NVMe temp</li>
+        </ul>
+      </article>
+    </div>
+    <div class="two-tone" style="margin-top:10px">
+      <article class="card no">
+        <h3 class="bad">Never primary on NFS</h3>
+        <ul class="list-tight">
+          <li>Live production Minecraft worlds</li>
+          <li>Postgres / WAL / SQLite mmap DBs as sole store</li>
+          <li>Cross-device hardlink farms</li>
+          <li>Soft NFS mounts “to avoid hangs” (corruption trade)</li>
+        </ul>
+      </article>
+      <article class="card partial">
+        <h3 class="warn">10 GB value model (discussion)</h3>
+        <ul class="list-tight">
+          <li>Enough for 1–2 modest boot tests + jar cache slices</li>
+          <li>Forces cleanup: reaper + fail closed on ENOSPC</li>
+          <li>Upsell path: higher tiers buy more NVMe slots / parallel jobs</li>
+          <li>HDD home stays cheap at scale; NVMe is the scarce COGS</li>
+        </ul>
+      </article>
+    </div>
+    <div class="flow" style="margin-top:14px">
+      <svg viewBox="0 0 1100 280" xmlns="http://www.w3.org/2000/svg" aria-label="Per-tenant storage allocation diagram">
+        <rect width="1100" height="280" fill="#060a10"/>
+        <text x="28" y="34" fill="#2ff0e4" font-family="ui-monospace,monospace" font-size="12" letter-spacing="2">PER-TENANT ALLOCATION · STARTER CLASS (~$10)</text>
+        <rect x="40" y="60" width="480" height="180" rx="16" fill="#101822" stroke="#ffb340"/>
+        <text x="60" y="92" fill="#ffb340" font-family="ui-monospace,monospace" font-size="12">LOCAL NVMe — TEMPORARY</text>
+        <text x="60" y="120" fill="#e2ecf7" font-family="Inter,sans-serif" font-size="28" font-weight="700">10 GB locked</text>
+        <text x="60" y="150" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="12">boot worlds · scratch · hardlink cache</text>
+        <text x="60" y="175" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="12">purged after job · not permanent world store</text>
+        <text x="60" y="210" fill="#7a93ad" font-family="ui-monospace,monospace" font-size="11">Enforcement: project quota + userspace reaper</text>
+        <rect x="560" y="60" width="500" height="180" rx="16" fill="#101822" stroke="#3fe98a"/>
+        <text x="580" y="92" fill="#3fe98a" font-family="ui-monospace,monospace" font-size="12">EXTERNAL HDD / NFS — PERSISTENT</text>
+        <text x="580" y="120" fill="#e2ecf7" font-family="Inter,sans-serif" font-size="28" font-weight="700">Profile home</text>
+        <text x="580" y="150" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="12">memories · skills · config · small durable state</text>
+        <text x="580" y="175" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="12">multi-device movable · survives host migrate</text>
+        <text x="580" y="210" fill="#7a93ad" font-family="ui-monospace,monospace" font-size="11">Path shape: /mnt/vonix-storage/tecton/homes/&lt;tenant&gt;</text>
+      </svg>
+    </div>
+  </section>
+
+  <section id="tenant">
+    <div class="sec-h"><h2>Tenant lifecycle</h2><span class="tag">Active vs Inactive</span></div>
+    <div class="flow">
+      <svg viewBox="0 0 1100 240" xmlns="http://www.w3.org/2000/svg" aria-label="Tenant lifecycle flowchart">
+        <rect width="1100" height="240" fill="#060a10"/>
+        <text x="28" y="32" fill="#2ff0e4" font-family="ui-monospace,monospace" font-size="12" letter-spacing="2">ACCOUNT STATE MACHINE (PRODUCT)</text>
+        <rect x="40" y="70" width="170" height="70" rx="12" fill="#101822" stroke="#22303f"/>
+        <text x="125" y="100" text-anchor="middle" fill="#e2ecf7" font-size="14" font-weight="700" font-family="Inter,sans-serif">Signup</text>
+        <text x="125" y="120" text-anchor="middle" fill="#93a8bd" font-size="11" font-family="ui-monospace,monospace">identity only</text>
+        <rect x="250" y="70" width="190" height="70" rx="12" fill="#101822" stroke="#ff5468"/>
+        <text x="345" y="100" text-anchor="middle" fill="#ff5468" font-size="14" font-weight="700" font-family="Inter,sans-serif">Inactive</text>
+        <text x="345" y="120" text-anchor="middle" fill="#93a8bd" font-size="11" font-family="ui-monospace,monospace">no sub · no runtime</text>
+        <rect x="480" y="70" width="190" height="70" rx="12" fill="#101822" stroke="#3fe98a"/>
+        <text x="575" y="100" text-anchor="middle" fill="#3fe98a" font-size="14" font-weight="700" font-family="Inter,sans-serif">Active</text>
+        <text x="575" y="120" text-anchor="middle" fill="#93a8bd" font-size="11" font-family="ui-monospace,monospace">paid tier · credits</text>
+        <rect x="710" y="70" width="170" height="70" rx="12" fill="#101822" stroke="#2ff0e4"/>
+        <text x="795" y="100" text-anchor="middle" fill="#2ff0e4" font-size="14" font-weight="700" font-family="Inter,sans-serif">Provisioned</text>
+        <text x="795" y="120" text-anchor="middle" fill="#93a8bd" font-size="11" font-family="ui-monospace,monospace">unit + home</text>
+        <rect x="920" y="70" width="140" height="70" rx="12" fill="#101822" stroke="#a582ff"/>
+        <text x="990" y="100" text-anchor="middle" fill="#a582ff" font-size="14" font-weight="700" font-family="Inter,sans-serif">Running</text>
+        <text x="990" y="120" text-anchor="middle" fill="#93a8bd" font-size="11" font-family="ui-monospace,monospace">agents live</text>
+        <path d="M210 105 H245" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <path d="M440 105 H475" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <path d="M670 105 H705" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <path d="M880 105 H915" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <path d="M345 140 V175 H575 V140" stroke="#ffb340" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+        <text x="460" y="195" text-anchor="middle" fill="#ffb340" font-size="11" font-family="ui-monospace,monospace">sub lapses → stop unit · retain HDD home · show Inactive</text>
+      </svg>
+    </div>
+    <div class="grid 2" style="margin-top:12px">
+      <article class="card">
+        <h3>Inactive mode (owner rule)</h3>
+        <ul class="list-tight">
+          <li>UI status: <span class="badge rd">Inactive</span> — not “Free / BYOK”</li>
+          <li>No agent chat, no boot jobs, no panel-MCP act</li>
+          <li>Durable HDD home retained (grace policy TBD)</li>
+          <li>NVMe scratch reclaimed immediately</li>
+          <li>Reactivate = valid subscription + credit path</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>Active provision path</h3>
+        <ul class="list-tight">
+          <li>Stripe sub → entitlement + included credits</li>
+          <li>Placement: pick storage device + (later) agent host</li>
+          <li>Create/bind home · start <code>tecton-tenant@uuid</code></li>
+          <li>Health preflight fails closed if NFS/NVMe unhealthy</li>
+          <li>Wallet meters managed token usage at tier multiplier</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section id="boot">
+    <div class="sec-h"><h2>Server testing / boot path</h2><span class="tag">Opus 5 + owner constraints</span></div>
+    <div class="callout">
+      <strong>Verdict:</strong> boot testing is allowed as a <em>preflight</em>, not as proof that NFS can host live worlds.
+      World/job dir = <strong>local NVMe scratch</strong>. NFS = RO content-addressed inputs + write-once reports. “No players joining” does not make world-gen I/O free.
+    </div>
+    <div class="flow" style="margin-top:12px">
+      <svg viewBox="0 0 1100 300" xmlns="http://www.w3.org/2000/svg" aria-label="Boot test pipeline">
+        <rect width="1100" height="300" fill="#060a10"/>
+        <text x="28" y="32" fill="#2ff0e4" font-family="ui-monospace,monospace" font-size="12" letter-spacing="2">BOOT-TEST PIPELINE (SAFE)</text>
+        <rect x="40" y="70" width="180" height="90" rx="12" fill="#101822" stroke="#a582ff"/>
+        <text x="130" y="108" text-anchor="middle" fill="#a582ff" font-size="12" font-family="ui-monospace,monospace">1 · CAS INPUT</text>
+        <text x="130" y="130" text-anchor="middle" fill="#e2ecf7" font-size="13" font-weight="700" font-family="Inter,sans-serif">Pack on NFS RO</text>
+        <rect x="260" y="70" width="180" height="90" rx="12" fill="#101822" stroke="#ffb340"/>
+        <text x="350" y="108" text-anchor="middle" fill="#ffb340" font-size="12" font-family="ui-monospace,monospace">2 · LOCAL STAGE</text>
+        <text x="350" y="130" text-anchor="middle" fill="#e2ecf7" font-size="13" font-weight="700" font-family="Inter,sans-serif">NVMe job dir</text>
+        <rect x="480" y="70" width="180" height="90" rx="12" fill="#101822" stroke="#2ff0e4"/>
+        <text x="570" y="108" text-anchor="middle" fill="#2ff0e4" font-size="12" font-family="ui-monospace,monospace">3 · BOOT</text>
+        <text x="570" y="130" text-anchor="middle" fill="#e2ecf7" font-size="13" font-weight="700" font-family="Inter,sans-serif">Java on local</text>
+        <rect x="700" y="70" width="180" height="90" rx="12" fill="#101822" stroke="#3fe98a"/>
+        <text x="790" y="108" text-anchor="middle" fill="#3fe98a" font-size="12" font-family="ui-monospace,monospace">4 · REPORT</text>
+        <text x="790" y="130" text-anchor="middle" fill="#e2ecf7" font-size="13" font-weight="700" font-family="Inter,sans-serif">Write-once NFS</text>
+        <rect x="920" y="70" width="140" height="90" rx="12" fill="#101822" stroke="#7a93ad"/>
+        <text x="990" y="108" text-anchor="middle" fill="#7a93ad" font-size="12" font-family="ui-monospace,monospace">5 · PURGE</text>
+        <text x="990" y="130" text-anchor="middle" fill="#e2ecf7" font-size="13" font-weight="700" font-family="Inter,sans-serif">Free NVMe</text>
+        <path d="M220 115 H255" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <path d="M440 115 H475" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <path d="M660 115 H695" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <path d="M880 115 H915" stroke="#7a93ad" stroke-width="1.5" marker-end="url(#arr)"/>
+        <text x="40" y="200" fill="#93a8bd" font-family="ui-monospace,monospace" font-size="12">Gates: storage canary green · hard wall-clock · same-FS hardlinks · residual java/paths = fail · promote only after local-class agreement</text>
+        <text x="40" y="230" fill="#ffb340" font-family="ui-monospace,monospace" font-size="12">Do not certify NFS boot as proof of live NVMe health without dual-run metrics.</text>
+        <text x="40" y="260" fill="#7a93ad" font-family="ui-monospace,monospace" font-size="12">Opus consult: skill ref opus5-multi-server-boottest-consult-2026-07-27.md</text>
+      </svg>
+    </div>
+  </section>
+
+  <section id="scale">
+    <div class="sec-h"><h2>Scale path — multi storage + multi VPS</h2><span class="tag">Phases</span></div>
+    <div class="grid 2">
+      <article class="card phase"><div class="n">1</div><div class="b"><h3>Single compute + optional NFS homes</h3><p>Today’s shape. Bind <code>/mnt/vonix-storage/tecton/homes/&lt;tenant&gt;</code> → <code>/opt/tecton/tenants/&lt;slug&gt;</code>. Scratch/sockets local. Quotas manual/userspace.</p></div></article>
+      <article class="card phase"><div class="n">2</div><div class="b"><h3>storage_devices + allocations</h3><p>CP tables for multi-HDD/NFS devices, per-tenant <code>quota_bytes</code>, draining/readonly states. Automatic home placement by free capacity.</p></div></article>
+      <article class="card phase"><div class="n">3</div><div class="b"><h3>agent_hosts + pull jobs</h3><p>Register compute nodes. Heartbeat/labels. Pull claim with fencing. Stream broker agent→CP (not cross-host socket relay).</p></div></article>
+      <article class="card phase"><div class="n">4</div><div class="b"><h3>Drain / migrate / rebalance</h3><p>Move homes across storage devices; move runtimes across hosts with same storage allocation. Multi-device rebalance tools.</p></div></article>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>Placement registry (product contract)</h3>
+      <table>
+        <thead><tr><th>Table</th><th>Purpose</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><code>storage_devices</code></td><td>NFS/block/S3 endpoints, capacity, priority</td><td><span class="badge am">Design</span></td></tr>
+          <tr><td><code>storage_allocations</code></td><td>tenant → device, root_prefix, quota</td><td><span class="badge am">Design</span></td></tr>
+          <tr><td><code>agent_hosts</code></td><td>compute nodes, slots, labels</td><td><span class="badge am">Design / Phase-1 package</span></td></tr>
+          <tr><td><code>tenant_runtime_placement</code></td><td>active host + home path + status</td><td><span class="badge am">Design</span></td></tr>
+          <tr><td>Local provision + units</td><td>single-host runtime</td><td><span class="badge gr">Implemented</span></td></tr>
+          <tr><td>Scratch + hardlink farm</td><td>local job isolation</td><td><span class="badge gr">Implemented</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <div class="sec-h"><h2>Pricing economics — fair, still profitable</h2><span class="tag">2.5×–4× margin</span></div>
+    <div class="callout">
+      <strong>What a subscription actually buys:</strong> managed API usage (credit wallet) + server upgrades +
+      <em>persistent HDD external home</em> + <em>temporary NVMe test budget</em>. Margin lives in the billing multiplier ladder (4.0× → 2.5×) and top-up price ladder — not in gating agent features.
+    </div>
+    <div class="card" style="margin-top:12px">
+      <table>
+        <thead>
+          <tr>
+            <th>Tier</th><th>$/mo</th><th>Credits</th><th>Servers</th><th>Mult</th><th>Top-up</th><th>Isolation</th><th>Storage story (proposed)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Free / no sub</td><td>0</td><td>0</td><td>—</td><td>—</td><td>—</td><td>—</td><td><span class="badge rd">Inactive</span> (no runtime)</td></tr>
+          <tr><td>Starter</td><td>9–10</td><td>1,800</td><td>2</td><td>4.0×</td><td>$0.022</td><td>shared</td><td><strong>10 GB NVMe temp</strong> + small HDD home</td></tr>
+          <tr><td>Community</td><td>29</td><td>4,800</td><td>3</td><td>3.5×</td><td>$0.020</td><td>shared</td><td>more NVMe slots / larger home</td></tr>
+          <tr><td>Operator</td><td>79</td><td>10,500</td><td>10</td><td>3.0×</td><td>$0.017</td><td>container</td><td>higher parallel boot budget</td></tr>
+          <tr><td>Pro</td><td>199</td><td>24,000</td><td>∞</td><td>2.5×</td><td>$0.014</td><td>microvm</td><td>max concurrency + priority placement</td></tr>
+        </tbody>
+      </table>
+      <p class="note" style="margin-top:10px">Code-locked constants: credit value $0.01 · blended managed COGS ≈ $0.006/action · PRICING_VERSION=2. Starter listed $9 in code; owner frames ~$10 class for storage messaging.</p>
+    </div>
+    <div class="grid 3" style="margin-top:12px">
+      <article class="card">
+        <h3>Unit economics (managed)</h3>
+        <p>Billed ≈ raw × multiplier. At 4.0× on ~$0.006 COGS, customer effective ≈ $0.024/action before packaging. Higher tiers buy fewer credits per action (real discount) while floor 2.5× protects profit after infra.</p>
+      </article>
+      <article class="card">
+        <h3>Where disk eats margin</h3>
+        <p>NVMe is the scarce cost (IOPS + capacity). 10 GB hard lock + purge keeps Starter viable. HDD homes are cheap/GB and movable. Never sell “unlimited worlds on NVMe” at $10.</p>
+      </article>
+      <article class="card">
+        <h3>Fairness messaging</h3>
+        <p>Be honest: included credits are the monthly AI budget; storage is tiered working set + durable memory; upgrades improve multiplier and top-up price — not secret feature gates.</p>
+      </article>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>Rough Starter COGS envelope (discussion numbers)</h3>
+      <table>
+        <thead><tr><th>Component</th><th>Notes</th><th>Posture</th></tr></thead>
+        <tbody>
+          <tr><td>Managed tokens</td><td>covered by included credits + 4.0× mult</td><td><span class="badge gr">Primary margin engine</span></td></tr>
+          <tr><td>10 GB NVMe temp</td><td>amortized across active tenants / oversubscribe carefully</td><td><span class="badge am">Hard quota required</span></td></tr>
+          <tr><td>HDD home</td><td>small durable tree on VonixStorage</td><td><span class="badge gr">Low $/user</span></td></tr>
+          <tr><td>Compute share</td><td>shared isolation until Operator/Pro</td><td><span class="badge cy">Size by active load</span></td></tr>
+          <tr><td>BYOK lane</td><td>code exists ($0.0005/action) but <strong>hidden from view</strong></td><td><span class="badge rd">Disabled in UI for now</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="product">
+    <div class="sec-h"><h2>Product rules to ship in UI/marketing</h2><span class="tag">Owner 2026-07-27</span></div>
+    <div class="grid 3">
+      <article class="card">
+        <h3>1 · Hide BYOK</h3>
+        <p>Remove BYOK from public pricing cards, signup, and dashboard settings for now. Managed keys only in view. Code path may remain dormant — presentation must not offer it.</p>
+      </article>
+      <article class="card">
+        <h3>2 · Inactive without sub</h3>
+        <p>Accounts without an active subscription display <span class="badge rd">Inactive</span>. No free-forever agent runtime. Durable data retention policy separate from compute access.</p>
+      </article>
+      <article class="card">
+        <h3>3 · Storage honesty</h3>
+        <p>Market the split: temporary NVMe for tests, persistent external storage for learning profiles. Starter = 10 GB test lock. Don’t promise live multiplayer worlds on shared NFS.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="gaps">
+    <div class="sec-h"><h2>Honest readiness</h2><span class="tag">Code vs live vs design</span></div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Capability</th><th>State</th><th>Blocker / next</th></tr></thead>
+        <tbody>
+          <tr><td>CP + dashboard soft-live</td><td><span class="badge gr">Live</span></td><td>Ops polish, paid-beta gates</td></tr>
+          <tr><td>Per-tenant Hermes units</td><td><span class="badge gr">Implemented</span></td><td>Scale host count</td></tr>
+          <tr><td>NFS mount present</td><td><span class="badge gr">Live</span></td><td>Bind homes + quotas productized</td></tr>
+          <tr><td>10 GB NVMe per-tenant lock</td><td><span class="badge am">Doctrine</span></td><td>Wire quota into provision + dashboard meter</td></tr>
+          <tr><td>Inactive mode UX</td><td><span class="badge am">Owner rule</span></td><td>Replace Free/BYOK framing in UI</td></tr>
+          <tr><td>BYOK hidden</td><td><span class="badge am">Owner rule</span></td><td>Marketing + dashboard surface removal</td></tr>
+          <tr><td>Multi storage_devices registry</td><td><span class="badge rd">Not coded</span></td><td>Phase-2 schema + provision</td></tr>
+          <tr><td>Multi agent_hosts + stream broker</td><td><span class="badge rd">Not coded</span></td><td>Phase-3; kill socket-relay idea</td></tr>
+          <tr><td>Boot harness v1 local scratch</td><td><span class="badge am">Recommended P0</span></td><td>Implement before trust gates</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="discuss">
+    <div class="sec-h"><h2>Discussion prompts</h2><span class="tag">Decide with this page open</span></div>
+    <div class="grid 2">
+      <article class="card">
+        <h3>Product / pricing</h3>
+        <ul class="list-tight">
+          <li>Is Starter sticker $9 or $10 for marketing round numbers?</li>
+          <li>Exact HDD home quota per tier (GB)?</li>
+          <li>Inactive grace: how long keep homes after cancel?</li>
+          <li>When (if ever) re-expose BYOK?</li>
+          <li>Community as “most popular” still correct without BYOK story?</li>
+        </ul>
+      </article>
+      <article class="card">
+        <h3>Infra / scale</h3>
+        <ul class="list-tight">
+          <li>Phase-1 bind all new tenants to NFS homes now?</li>
+          <li>Oversubscribe ratio for 10 GB NVMe pools?</li>
+          <li>First second storage device trigger (capacity %)?</li>
+          <li>First remote agent host = same region only?</li>
+          <li>Boot harness P0 this week vs after Inactive UX?</li>
+        </ul>
+      </article>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>Live facts checked while building this brief</h3>
+      <ul class="list-tight">
+        <li>CP health: ok · dashboard unit active</li>
+        <li>NFS: <code>/mnt/vonix-storage</code> → <code>10.77.77.2:/srv/vonix</code> · ~1007G · ~1% used · nfs4.2 hard</li>
+        <li>Root disk ~38G local · tenants path <code>/opt/tecton/tenants</code></li>
+        <li>This host: privinfo.tectonicagents.net (static, noindex)</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-h"><h2>Related operator docs</h2><span class="tag">Pointers</span></div>
+    <div class="grid 3">
+      <article class="card"><h3>On this host</h3><p><code>/var/www/tecton-privinfo/architecture.html</code><br><a href="/site_details.html">site_details.html</a><br><code>privinfo.tectonicagents.net</code></p></article>
+      <article class="card"><h3>Repo / skill</h3><p><code>docs/multi-storage-multi-host-placement.md</code><br><code>references/multi-storage-multi-host-placement.md</code><br><code>references/opus5-multi-server-boottest-consult-2026-07-27.md</code></p></article>
+      <article class="card"><h3>Live roots</h3><p><code>/opt/tecton-control-plane/current</code><br><code>/opt/tecton-dashboard/current</code><br><code>/opt/tecton/tenant-runtime</code></p></article>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>TECTON · ARCHITECTURE DISCUSSION</span>
+    <span>noindex · no secrets · owner brief</span>
+    <span>2026-07-27 13:29 UTC</span>
+  </footer>
+</div>
+</body>
+</html>

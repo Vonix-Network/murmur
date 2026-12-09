@@ -1,0 +1,29 @@
+[Unit]
+Description=Roku MCP relay to LAN box over WireGuard (remote-host side)
+Documentation=https://github.com/Vonix-Network/roku-mcp
+After=network-online.target wg-quick@wg0.service
+Requires=wg-quick@wg0.service
+
+[Service]
+# Socket-activated. --exit-idle-time lets the proxy process exit when idle,
+# so resident RSS is zero between calls while the socket keeps listening and
+# the next connection re-activates it instantly. Prefer this over nginx
+# stream or socat, which hold a process (and memory) permanently.
+ExecStart=/lib/systemd/systemd-socket-proxyd --exit-idle-time=60 10.66.0.2:8787
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+NoNewPrivileges=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=

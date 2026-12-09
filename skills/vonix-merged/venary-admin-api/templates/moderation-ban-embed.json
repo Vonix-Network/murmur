@@ -1,0 +1,27 @@
+{
+  "_comment": "Template — fill channel_id, players, reason, server. Color is house red for bans. For unbans/pardons, swap title to '🟢 Player Unbanned' and color to '#2ECC71'. Per-server channel IDs: BMC5=1482839299941466263, Isle of Berk=1498219702428766269 (player) / 1517967470982463658 (#server-updates).",
+  "channel_id": "<DISCORD_CHANNEL_SNOWFLAKE>",
+  "embed": {
+    "title": "🔨 Player Bans — <SERVER_NAME>",
+    "description": "The following players have been banned from **<SERVER_NAME>** for **<REASON>**.\n\nVonix Network has a zero-tolerance policy toward racism and other hateful conduct. Bans of this nature are not subject to negotiation.",
+    "color": "#E74C3C",
+    "fields": [
+      {
+        "name": "👤 Banned Players",
+        "value": "• **<PLAYER_1>**\n• **<PLAYER_2>**",
+        "inline": false
+      },
+      {
+        "name": "📋 Reason",
+        "value": "<REASON>",
+        "inline": true
+      },
+      {
+        "name": "🌐 Server",
+        "value": "<SERVER_NAME>",
+        "inline": true
+      }
+    ],
+    "footer": "Vonix Network • Moderation"
+  }
+}
