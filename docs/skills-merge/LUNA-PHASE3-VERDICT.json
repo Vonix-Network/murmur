@@ -1,0 +1,144 @@
+{
+ "verdict": "PHASE3_PARTIAL",
+ "clusters": [
+  {
+   "cluster": "OC1",
+   "complete": true,
+   "drift": "NONE",
+   "format_ok": true,
+   "conflicts_ok": true,
+   "verdict": "APPROVED",
+   "notes": "Coverage, provenance, and structure pass."
+  },
+  {
+   "cluster": "OC2",
+   "complete": false,
+   "drift": "no body prose deleted",
+   "format_ok": false,
+   "conflicts_ok": true,
+   "verdict": "REDO",
+   "redo_enforcement": "Restore the omitted README description verbatim or document a true duplicate in provenance; remove the false \"no body prose deleted\" claim; rewrite the description as a third-person declarative sentence; rerun full source coverage.",
+   "notes": "README prose is undocumented as omitted and the description is not third-person."
+  },
+  {
+   "cluster": "OC3",
+   "complete": true,
+   "drift": "both withhold commit/push/deploy absent explicit user/owner authority",
+   "format_ok": false,
+   "conflicts_ok": false,
+   "verdict": "REDO",
+   "redo_enforcement": "Restore the unresolved commit/push authority conflict verbatim in \"## Source conflict (unresolved)\"; do not claim both sources withhold deploy authority; rewrite the frontmatter description in third person; rerun source and conflict checks.",
+   "notes": "The conflict is silently reconciled and the added deploy claim is unsupported."
+  },
+  {
+   "cluster": "OC4",
+   "complete": true,
+   "drift": "NONE",
+   "format_ok": false,
+   "conflicts_ok": true,
+   "verdict": "REDO",
+   "redo_enforcement": "Repair the template fence sequence around the bug-report and feature-request templates; remove the stray duplicate closing fence and nested fence marker while preserving all template content; rerun Markdown parsing.",
+   "notes": "Template fencing is not cleanly parseable."
+  },
+  {
+   "cluster": "OC5",
+   "complete": false,
+   "drift": "NONE",
+   "format_ok": false,
+   "conflicts_ok": false,
+   "verdict": "REDO",
+   "redo_enforcement": "Restore \"Deep web research with source citation for ZeroClaw.\" verbatim or document a true duplicate; add \"## Source conflict (unresolved)\" preserving the conflicting \"Cite everything\" and \"Skip inline citations\" passages verbatim; rewrite the description in third person; rerun coverage.",
+   "notes": "A README summary is undocumented, and the citation-policy contradiction is not flagged."
+  },
+  {
+   "cluster": "OC6",
+   "complete": true,
+   "drift": "NONE",
+   "format_ok": false,
+   "conflicts_ok": true,
+   "verdict": "REDO",
+   "redo_enforcement": "Rewrite the frontmatter description as a third-person declarative description of the merged capability; preserve the documented empty-file note and rerun frontmatter and coverage checks.",
+   "notes": "Content and provenance pass; description is imperative."
+  },
+  {
+   "cluster": "OC8",
+   "complete": true,
+   "drift": "NONE",
+   "format_ok": false,
+   "conflicts_ok": true,
+   "verdict": "REDO",
+   "redo_enforcement": "Rewrite the frontmatter description as a third-person declarative description; preserve the documented backup-script omission and rerun format and coverage checks.",
+   "notes": "Coverage and provenance pass; description is not third-person."
+  },
+  {
+   "cluster": "OC9",
+   "complete": false,
+   "drift": "NONE",
+   "format_ok": false,
+   "conflicts_ok": true,
+   "verdict": "REDO",
+   "redo_enforcement": "Restore the four omitted InboxAPI README example prompts verbatim; do not classify them as duplicates unless an exact source duplicate is identified; rewrite the description in third person; rerun full coverage.",
+   "notes": "README example usage is omitted without valid duplicate provenance."
+  },
+  {
+   "cluster": "OC10",
+   "complete": true,
+   "drift": "| Hyperlink | `--hyperlink \"A1=https://example.com\\|Docs\"` |",
+   "format_ok": true,
+   "conflicts_ok": true,
+   "verdict": "REDO",
+   "redo_enforcement": "Restore the xlsx Quick Reference command lines verbatim with unescaped pipe separators; do not alter command arguments; rerun the verbatim coverage check.",
+   "notes": "Two Quick Reference command examples were drifted by added backslashes."
+  },
+  {
+   "cluster": "OC11",
+   "complete": true,
+   "drift": "NONE",
+   "format_ok": false,
+   "conflicts_ok": true,
+   "verdict": "REDO",
+   "redo_enforcement": "Close the dangling final code fence inherited from commands.md without dropping source content; rewrite the frontmatter description in third person; rerun Markdown fence and coverage checks.",
+   "notes": "The merged document ends with an unclosed code fence and has an imperative description."
+  },
+  {
+   "cluster": "OC12",
+   "complete": true,
+   "drift": "NONE",
+   "format_ok": false,
+   "conflicts_ok": true,
+   "verdict": "REDO",
+   "redo_enforcement": "Rewrite the frontmatter description as a third-person declarative description; preserve the documented README install omission and source conflict section; rerun format checks.",
+   "notes": "Coverage and conflict handling pass; description is imperative."
+  },
+  {
+   "cluster": "OC13",
+   "complete": true,
+   "drift": "NONE",
+   "format_ok": false,
+   "conflicts_ok": true,
+   "verdict": "REDO",
+   "redo_enforcement": "Rewrite the frontmatter description as a third-person declarative description; preserve the documented README install merge and rerun format checks.",
+   "notes": "Coverage and source handling pass; description is imperative."
+  },
+  {
+   "cluster": "OC14",
+   "complete": true,
+   "drift": "NONE",
+   "format_ok": true,
+   "conflicts_ok": true,
+   "verdict": "APPROVED",
+   "notes": "Coverage, provenance, structure, and source handling pass."
+  },
+  {
+   "cluster": "OC15",
+   "complete": true,
+   "drift": "NONE",
+   "format_ok": false,
+   "conflicts_ok": true,
+   "verdict": "REDO",
+   "redo_enforcement": "Rewrite the frontmatter description as a third-person declarative description; preserve the documented README folding and rerun format checks.",
+   "notes": "Coverage and provenance pass; description is imperative."
+  }
+ ],
+ "notes": "OC1 and OC14 are approved. The remaining clusters require documented completeness fixes, conflict preservation, fence repair, command restoration, or frontmatter corrections."
+}

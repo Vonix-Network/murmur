@@ -1,0 +1,14 @@
+{
+ "OC5": "desc+scope+conflict",
+ "OC6": "third-person description",
+ "OC8": "third-person description",
+ "OC12": "third-person description",
+ "OC13": "third-person description",
+ "OC15": "third-person description",
+ "OC9": "desc+4 prompts",
+ "OC10": "unescaped 2 pipes",
+ "OC11": "fence+desc",
+ "OC2": "done earlier (desc+README+provenance)",
+ "OC3": "done earlier (desc+conflict+claim)",
+ "OC4": "done earlier (template fence repaired, parity walk clean)"
+}

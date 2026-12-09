@@ -1,0 +1,128 @@
+[
+ {
+  "cluster": "OC1",
+  "name": "code-reviewer",
+  "fm_name_ok": true,
+  "verbatim_pct": 95.6,
+  "seams": 33,
+  "fence_parity": true,
+  "luna_assert": null
+ },
+ {
+  "cluster": "OC2",
+  "name": "zeroclaw-simplify-review",
+  "fm_name_ok": true,
+  "verbatim_pct": 95.7,
+  "seams": 12,
+  "fence_parity": true,
+  "luna_assert": true
+ },
+ {
+  "cluster": "OC3",
+  "name": "auto-coder",
+  "fm_name_ok": true,
+  "verbatim_pct": 94.2,
+  "seams": 13,
+  "fence_parity": true,
+  "luna_assert": true
+ },
+ {
+  "cluster": "OC4",
+  "name": "git-assistant",
+  "fm_name_ok": true,
+  "verbatim_pct": 94.0,
+  "seams": 191,
+  "fence_parity": true,
+  "luna_assert": true
+ },
+ {
+  "cluster": "OC5",
+  "name": "web-researcher",
+  "fm_name_ok": true,
+  "verbatim_pct": 93.9,
+  "seams": 75,
+  "fence_parity": true,
+  "luna_assert": true
+ },
+ {
+  "cluster": "OC6",
+  "name": "doc-writer",
+  "fm_name_ok": true,
+  "verbatim_pct": 98.8,
+  "seams": 14,
+  "fence_parity": true,
+  "luna_assert": null
+ },
+ {
+  "cluster": "OC8",
+  "name": "discord-moderator",
+  "fm_name_ok": true,
+  "verbatim_pct": 99.0,
+  "seams": 27,
+  "fence_parity": true,
+  "luna_assert": null
+ },
+ {
+  "cluster": "OC9",
+  "name": "email-responder",
+  "fm_name_ok": true,
+  "verbatim_pct": 85.5,
+  "seams": 33,
+  "fence_parity": true,
+  "luna_assert": true
+ },
+ {
+  "cluster": "OC10",
+  "name": "data-analyst",
+  "fm_name_ok": true,
+  "verbatim_pct": 98.5,
+  "seams": 32,
+  "fence_parity": true,
+  "luna_assert": true
+ },
+ {
+  "cluster": "OC11",
+  "name": "sql-executor",
+  "fm_name_ok": true,
+  "verbatim_pct": 86.8,
+  "seams": 69,
+  "fence_parity": true,
+  "luna_assert": true
+ },
+ {
+  "cluster": "OC12",
+  "name": "knowledge-base",
+  "fm_name_ok": true,
+  "verbatim_pct": 94.3,
+  "seams": 72,
+  "fence_parity": true,
+  "luna_assert": null
+ },
+ {
+  "cluster": "OC13",
+  "name": "multi-agent-router",
+  "fm_name_ok": true,
+  "verbatim_pct": 98.8,
+  "seams": 18,
+  "fence_parity": true,
+  "luna_assert": null
+ },
+ {
+  "cluster": "OC14",
+  "name": "self-improving-agent",
+  "fm_name_ok": true,
+  "verbatim_pct": 91.5,
+  "seams": 18,
+  "fence_parity": true,
+  "luna_assert": null
+ },
+ {
+  "cluster": "OC15",
+  "name": "x-twitter-scraper",
+  "fm_name_ok": true,
+  "verbatim_pct": 87.3,
+  "seams": 53,
+  "fence_parity": true,
+  "luna_assert": null
+ }
+]
