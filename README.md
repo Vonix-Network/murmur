@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand/murmur-logo.jpeg" alt="Murmur" width="640" />
+  <img src="assets/brand/murmur-logo.png" alt="Murmur" width="640" />
 </p>
 
 <h1 align="center">Murmur — the murmuration agent runtime</h1>
