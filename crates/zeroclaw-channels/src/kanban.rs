@@ -7,12 +7,13 @@
 //! committed state inside that lock, and publishes an atomic replacement
 //! through a uniquely named staging file, so a restart observes the same board
 //! without keeping a stale policy snapshot and concurrent CLI/Discord writers
-//! cannot clobber each other. The previous generation is retained as exactly
-//! one bounded backup that a missing, malformed, or unsupported primary may
-//! recover from; two unusable copies fail closed.
+//! cannot clobber each other. Normal mutations retain the previous generation
+//! as the single bounded backup. A missing, malformed, or unsupported primary
+//! can recover from that backup when it validates.
 //! The first Discord presentation also uses a separate atomically-created
-//! reservation record under the same lock; an owner must bind or release it,
-//! and stale records fail closed rather than permitting a duplicate message.
+//! reservation record under the same lock. An owner binds the message in both
+//! copies before clearing the reservation. An unresolved reservation prevents
+//! another create even if the board recovers from an unbound backup.
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -469,7 +470,7 @@ impl BoardStore {
                 )),
             };
         }
-        Ok(())
+        self.sync_board_directory()
     }
 
     /// Load the board, recovering from the last known-good backup when the
@@ -488,7 +489,10 @@ impl BoardStore {
 
     fn load_state(&self, actor: &str) -> Result<BoardState> {
         let (state, recovered) = self.load_with_recovery(actor)?;
-        if recovered && let Err(error) = self.restore_primary(&state) {
+        if !recovered {
+            return Ok(state);
+        }
+        self.restore_primary().map_err(|error| {
             ::zeroclaw_log::record!(
                 WARN,
                 ::zeroclaw_log::Event::new(module_path!(), ::zeroclaw_log::Action::Note)
@@ -499,9 +503,8 @@ impl BoardStore {
                     })),
                 "Kanban board recovered from backup but the primary could not be restored"
             );
-            return Err(error).context("failed to restore recovered Kanban board primary");
-        }
-        Ok(state)
+            error.context("failed to restore recovered Kanban board primary")
+        })
     }
 
     /// Classify the primary file. A read error (permissions, I/O) is an
@@ -596,17 +599,19 @@ impl BoardStore {
         Ok((backup, true))
     }
 
-    /// Rewrite a validated backup state over the primary. Serialized with
-    /// every mutation, and it re-reads first: another process may already
-    /// have restored a valid primary between our read and this write.
-    fn restore_primary(&self, recovered: &BoardState) -> Result<()> {
+    /// Recover from the current backup under the writer lock. A writer may
+    /// have advanced either generation since the read that prompted recovery.
+    fn restore_primary(&self) -> Result<BoardState> {
         self.with_writer_lock(|| {
-            if matches!(self.read_primary()?, PrimaryRead::Valid(_)) {
-                return Ok(());
+            if let PrimaryRead::Valid(state) = self.read_primary()? {
+                return Ok(state);
             }
-            self.persist(recovered)?;
+            let recovered = self
+                .read_backup()?
+                .context("board backup disappeared before primary recovery")?;
+            self.persist(&recovered)?;
             match self.read_primary()? {
-                PrimaryRead::Valid(_) => Ok(()),
+                PrimaryRead::Valid(state) => Ok(state),
                 PrimaryRead::Missing => bail!(
                     "restored board primary {} is still missing",
                     self.path.display()
@@ -743,6 +748,11 @@ impl BoardStore {
                     if task.state == TaskState::Done {
                         bail!("task `{task_id}` is Done and cannot be blocked");
                     }
+                    if task.state == TaskState::Blocked {
+                        bail!(
+                            "task `{task_id}` is already Blocked; unblock it before blocking again"
+                        );
+                    }
                     let value = required_text("block reason", reason.unwrap_or_default())?;
                     task.blocked_reason = Some(value.to_string());
                     task.state = TaskState::Blocked;
@@ -837,8 +847,16 @@ impl BoardStore {
             if presentation.message_id.trim().is_empty() {
                 bail!("board presentation binding has an empty message id");
             }
-            state.presentation = Some(presentation);
-            self.persist(&state)?;
+            state.presentation = Some(presentation.clone());
+            let bytes = serde_json::to_vec_pretty(&state)
+                .context("failed to serialize bound board state")?;
+            // Both copies need the binding before it is safe to release the
+            // reservation. Keep the previous backup available while replacing
+            // the primary, then publish the same bound state as the backup.
+            write_board_copy(&self.path, "tmp", &bytes)?;
+            write_board_copy(&self.backup_path(), "bak.tmp", &bytes)?;
+            self.verify_bound_presentation(&presentation)?;
+            self.sync_board_directory()?;
             if let Err(error) = fs::remove_file(self.presentation_reservation_path()) {
                 return Err(error).with_context(|| {
                     format!(
@@ -849,6 +867,55 @@ impl BoardStore {
             }
             Ok(())
         })
+    }
+
+    fn verify_bound_presentation(&self, expected: &BoardPresentation) -> Result<()> {
+        let primary = match self.read_primary()? {
+            PrimaryRead::Valid(state) => state,
+            PrimaryRead::Missing => {
+                bail!(
+                    "bound board presentation primary {} is missing after persist",
+                    self.path.display()
+                )
+            }
+            PrimaryRead::Unusable(error) => {
+                return Err(error).context("bound board presentation primary read-back failed");
+            }
+        };
+        if primary.presentation.as_ref() != Some(expected) {
+            bail!(
+                "bound board presentation primary {} did not retain message `{}`",
+                self.path.display(),
+                expected.message_id
+            );
+        }
+        let backup = self
+            .read_backup()?
+            .context("bound board presentation backup is missing after persist")?;
+        if backup.presentation.as_ref() != Some(expected) {
+            bail!(
+                "bound board presentation backup {} did not retain message `{}`",
+                self.backup_path().display(),
+                expected.message_id
+            );
+        }
+        Ok(())
+    }
+
+    fn sync_board_directory(&self) -> Result<()> {
+        #[cfg(unix)]
+        {
+            let parent = self
+                .path
+                .parent()
+                .context("board state path has no parent directory")?;
+            sync_directory(parent)?;
+            // The first reservation can also be the first use of the board
+            // directory. Persist its entry in the data directory as well.
+            let data_dir = parent.parent().context("board directory has no parent")?;
+            sync_directory(data_dir)?;
+        }
+        Ok(())
     }
 
     /// Release a reservation only when the caller proves it owns the record.
@@ -931,50 +998,22 @@ impl BoardStore {
         body()
     }
 
-    /// Atomically publish `state`, retaining the previous generation as the
-    /// single bounded backup. Only a state this build just serialized is
-    /// written, so the backup can never hold unbounded or foreign data.
+    /// Atomically publish `state`, retaining the previous valid generation as
+    /// the single bounded backup. Both paths are replaced by staged files.
     fn persist(&self, state: &BoardState) -> Result<()> {
-        let parent = self
-            .path
-            .parent()
-            .context("board state path has no parent directory")?;
-        fs::create_dir_all(parent)
-            .with_context(|| format!("failed to create board directory {}", parent.display()))?;
         let bytes = serde_json::to_vec_pretty(state).context("failed to serialize board state")?;
-        let temp = stage_bytes(parent, "tmp", &bytes)?;
         // Backup the previous committed generation before replacing it, so a
         // crash between these two steps leaves either the old primary or the
-        // new one, and always a valid backup. Unusable primary bytes are never
-        // promoted: overwriting the good backup with them would destroy the
-        // only recovery source.
+        // new one. Leave the backup alone when the primary is missing or
+        // unusable, since it may be the only valid recovery source.
         let backup_path = self.backup_path();
         match fs::read(&self.path) {
             Ok(previous) if parse_board(&previous, &self.path).is_err() => {}
             Ok(previous) => {
-                let backup_temp = stage_bytes(parent, "bak.tmp", &previous)?;
-                // The backup is a recovery aid, not canonical state, so it does
-                // not need the primary's atomic replace. Removing first is what
-                // makes the replacement work on platforms whose rename refuses
-                // an existing target; a crash here leaves the primary intact
-                // and merely no new backup generation.
-                match fs::remove_file(&backup_path) {
-                    Ok(()) => {}
-                    Err(error) if error.kind() == ErrorKind::NotFound => {}
-                    Err(error) => {
-                        let _ = fs::remove_file(&backup_temp);
-                        return Err(error).with_context(|| {
-                            format!("failed to rotate board backup {}", backup_path.display())
-                        });
-                    }
-                }
-                fs::rename(&backup_temp, &backup_path).with_context(|| {
-                    format!("failed to install board backup {}", backup_path.display())
-                })?;
+                write_board_copy(&backup_path, "bak.tmp", &previous)?;
             }
             Err(error) if error.kind() == ErrorKind::NotFound => {}
             Err(error) => {
-                let _ = fs::remove_file(&temp);
                 return Err(error).with_context(|| {
                     format!(
                         "failed to read previous board state {}",
@@ -983,14 +1022,7 @@ impl BoardStore {
                 });
             }
         }
-        fs::rename(&temp, &self.path).with_context(|| {
-            format!(
-                "failed to atomically replace board state {} with {}",
-                self.path.display(),
-                temp.display()
-            )
-        })?;
-        Ok(())
+        write_board_copy(&self.path, "tmp", &bytes)
     }
 }
 
@@ -1007,6 +1039,36 @@ fn parse_board(bytes: &[u8], source: &Path) -> Result<BoardState> {
     let state: BoardState = serde_json::from_slice(bytes)
         .with_context(|| format!("failed to parse board state {}", source.display()))?;
     state.validate(source)
+}
+
+#[cfg(unix)]
+fn sync_directory(path: &Path) -> Result<()> {
+    // A single-component relative data path has an empty parent.
+    let path = if path.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        path
+    };
+    File::open(path)
+        .and_then(|directory| directory.sync_all())
+        .with_context(|| format!("failed to sync board directory {}", path.display()))
+}
+
+fn write_board_copy(path: &Path, staging_suffix: &str, bytes: &[u8]) -> Result<()> {
+    let parent = path
+        .parent()
+        .context("board state path has no parent directory")?;
+    let staged = stage_bytes(parent, staging_suffix, bytes)?;
+    if let Err(error) = fs::rename(&staged, path) {
+        let _ = fs::remove_file(&staged);
+        return Err(error).with_context(|| {
+            format!(
+                "failed to atomically replace board state {}",
+                path.display()
+            )
+        });
+    }
+    Ok(())
 }
 
 /// Stage `bytes` in a fresh file whose name carries the pid plus a
@@ -1278,38 +1340,60 @@ pub enum DiscordTaskCommand {
 /// its arguments are malformed, so an authorization or syntax error cannot be
 /// turned into an accidental prompt-driven action.
 pub fn parse_discord_command(content: &str) -> Option<Result<DiscordTaskCommand>> {
-    let tokens = match tokenize_command(content) {
-        Ok(tokens) => tokens,
-        Err(error) => return Some(Err(error.into())),
-    };
-    let mut tokens = tokens.into_iter();
-    let first = tokens.next()?;
-    if first.starts_with("<@") {
-        if !first.ends_with('>') {
-            return None;
-        }
-        if tokens.next().as_deref() != Some("/task") {
-            return None;
-        }
-    } else if !first.eq_ignore_ascii_case("/task") {
-        return None;
-    }
-    let subcommand = tokens.next().unwrap_or_default().to_ascii_lowercase();
-    Some(parse_discord_subcommand(&subcommand, tokens.collect()))
+    let suffix = raw_task_command_suffix(content)?;
+    Some(tokenize_command(suffix).and_then(|tokens| {
+        let (subcommand, args) = tokens
+            .split_first()
+            .context("usage: /task add|list|state ...")?;
+        parse_discord_subcommand(&subcommand.value.to_ascii_lowercase(), args)
+    }))
 }
 
-fn parse_discord_subcommand(subcommand: &str, tokens: Vec<String>) -> Result<DiscordTaskCommand> {
-    match subcommand.as_ref() {
+fn raw_task_command_suffix(content: &str) -> Option<&str> {
+    let trimmed = content.trim_start();
+    if let Some(suffix) = take_task_prefix(trimmed) {
+        return Some(suffix);
+    }
+
+    let (mention, rest) = trimmed.strip_prefix("<@")?.split_once('>')?;
+    let id = mention.strip_prefix('!').unwrap_or(mention);
+    if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    if !rest.starts_with(char::is_whitespace) {
+        return None;
+    }
+    take_task_prefix(rest.trim_start())
+}
+
+fn take_task_prefix(content: &str) -> Option<&str> {
+    const TASK_PREFIX: &str = "/task";
+    let (prefix, suffix) = content.split_at_checked(TASK_PREFIX.len())?;
+    if prefix.eq_ignore_ascii_case(TASK_PREFIX)
+        && suffix.chars().next().is_none_or(char::is_whitespace)
+    {
+        Some(suffix)
+    } else {
+        None
+    }
+}
+
+fn parse_discord_subcommand(
+    subcommand: &str,
+    tokens: &[CommandToken],
+) -> Result<DiscordTaskCommand> {
+    match subcommand {
         "add" => {
             let id = tokens
                 .first()
                 .context("usage: /task add <id> --title <title> --brief <brief>")?
+                .value
                 .clone();
             let (title, brief) = parse_named_fields(&tokens[1..], &["title", "brief"])?;
             Ok(DiscordTaskCommand::Add(NewTask { id, title, brief }))
         }
         "list" => {
-            let (named, flags) = split_flags(&tokens, &["state", "assignee", "mine"])?;
+            let (named, flags) = split_flags(tokens, &["state", "assignee", "mine"])?;
             if !named.is_empty() {
                 bail!("usage: /task list [--state <state>] [--assignee <profile>] [--mine]");
             }
@@ -1328,10 +1412,11 @@ fn parse_discord_subcommand(subcommand: &str, tokens: Vec<String>) -> Result<Dis
             let task_id = tokens
                 .first()
                 .context("usage: /task state <id> <action> [--evidence <text>] [--reason <text>]")?
+                .value
                 .clone();
             let action = tokens
                 .get(1)
-                .and_then(|value| TaskAction::parse(value))
+                .and_then(|token| TaskAction::parse(&token.value))
                 .with_context(
                     || "task state requires ready, claim, complete, checkoff, block, or unblock",
                 )?;
@@ -1350,7 +1435,7 @@ fn parse_discord_subcommand(subcommand: &str, tokens: Vec<String>) -> Result<Dis
     }
 }
 
-fn parse_named_fields(tokens: &[String], names: &[&str]) -> Result<(String, String)> {
+fn parse_named_fields(tokens: &[CommandToken], names: &[&str]) -> Result<(String, String)> {
     let (named, flags) = split_flags(tokens, names)?;
     if !named.is_empty() {
         bail!("task add requires --title and --brief named fields");
@@ -1365,7 +1450,7 @@ fn parse_named_fields(tokens: &[String], names: &[&str]) -> Result<(String, Stri
 }
 
 fn split_flags(
-    tokens: &[String],
+    tokens: &[CommandToken],
     allowed_names: &[&str],
 ) -> Result<(Vec<String>, Vec<(String, String)>)> {
     // Check for a value before rejecting an unknown name so malformed flags
@@ -1374,7 +1459,7 @@ fn split_flags(
     let mut flags = Vec::new();
     let mut index = 0;
     while index < tokens.len() {
-        let token = &tokens[index];
+        let token = &tokens[index].value;
         if let Some(name) = token.strip_prefix("--") {
             if name == "mine" && allowed_names.contains(&name) {
                 if flags.iter().any(|(candidate, _)| candidate == name) {
@@ -1386,11 +1471,14 @@ fn split_flags(
             }
             let value = tokens
                 .get(index + 1)
+                .filter(|token| {
+                    !token.value.is_empty() && (token.literal || !token.value.starts_with("--"))
+                })
                 .with_context(|| format!("--{name} requires a value"))?;
             if !allowed_names.contains(&name) {
                 bail!("unknown task flag `--{name}`");
             }
-            flags.push((name.to_string(), value.clone()));
+            flags.push((name.to_string(), value.value.clone()));
             index += 2;
         } else {
             positional.push(token.clone());
@@ -1412,12 +1500,29 @@ fn named_value<'a>(flags: &'a [(String, String)], name: &str) -> Result<Option<&
     Ok(values.first().copied())
 }
 
-fn tokenize_command(content: &str) -> Result<Vec<String>> {
+struct CommandToken {
+    value: String,
+    // A leading quote or escape explicitly marks a value like "--debug" as text.
+    literal: bool,
+}
+
+fn tokenize_command(content: &str) -> Result<Vec<CommandToken>> {
     let mut tokens = Vec::new();
     let mut current = String::new();
+    let mut literal = None;
     let mut quote = None;
     let mut escaped = false;
     for ch in content.trim().chars() {
+        if ch.is_whitespace() && quote.is_none() && !escaped {
+            if let Some(literal) = literal.take() {
+                tokens.push(CommandToken {
+                    value: std::mem::take(&mut current),
+                    literal,
+                });
+            }
+            continue;
+        }
+        literal.get_or_insert(matches!(ch, '\'' | '"' | '\\'));
         if escaped {
             current.push(ch);
             escaped = false;
@@ -1431,10 +1536,6 @@ fn tokenize_command(content: &str) -> Result<Vec<String>> {
             }
         } else if ch == '\'' || ch == '"' {
             quote = Some(ch);
-        } else if ch.is_whitespace() {
-            if !current.is_empty() {
-                tokens.push(std::mem::take(&mut current));
-            }
         } else {
             current.push(ch);
         }
@@ -1445,8 +1546,11 @@ fn tokenize_command(content: &str) -> Result<Vec<String>> {
     if quote.is_some() {
         bail!("unterminated quote in task command");
     }
-    if !current.is_empty() {
-        tokens.push(current);
+    if let Some(literal) = literal {
+        tokens.push(CommandToken {
+            value: current,
+            literal,
+        });
     }
     Ok(tokens)
 }
@@ -1568,6 +1672,90 @@ mod tests {
     }
 
     #[test]
+    fn repeated_block_is_rejected_without_mutating_the_task() {
+        let dir = tempdir().expect("tempdir");
+        let store = BoardStore::new(dir.path());
+        let permissions = permissions(&[CAP_ADD, CAP_READY, CAP_CLAIM, CAP_COMPLETE, CAP_BLOCK]);
+        store
+            .add(
+                "builder",
+                &permissions,
+                NewTask {
+                    id: "WPK-BLOCK-ONCE".into(),
+                    title: "block once".into(),
+                    brief: "a second block must be a normal refusal".into(),
+                },
+            )
+            .expect("add");
+        store
+            .transition(
+                "builder",
+                &permissions,
+                "WPK-BLOCK-ONCE",
+                TaskAction::Ready,
+                None,
+                None,
+            )
+            .expect("ready");
+        store
+            .transition(
+                "builder",
+                &permissions,
+                "WPK-BLOCK-ONCE",
+                TaskAction::Claim,
+                None,
+                None,
+            )
+            .expect("claim");
+        store
+            .transition(
+                "builder",
+                &permissions,
+                "WPK-BLOCK-ONCE",
+                TaskAction::Complete,
+                Some("commit=abc tree=def tests=passed"),
+                None,
+            )
+            .expect("complete");
+        store
+            .transition(
+                "builder",
+                &permissions,
+                "WPK-BLOCK-ONCE",
+                TaskAction::Block,
+                None,
+                Some("waiting on upstream"),
+            )
+            .expect("first block");
+        let before = store
+            .load()
+            .expect("board before repeated block")
+            .tasks
+            .remove("WPK-BLOCK-ONCE")
+            .expect("blocked task");
+
+        let error = store
+            .transition(
+                "builder",
+                &permissions,
+                "WPK-BLOCK-ONCE",
+                TaskAction::Block,
+                Some("ignored evidence"),
+                Some("a different reason must not replace the first one"),
+            )
+            .expect_err("a blocked task must require unblock before block");
+        assert!(error.to_string().contains("already Blocked"));
+
+        let after = store
+            .load()
+            .expect("board after repeated block")
+            .tasks
+            .remove("WPK-BLOCK-ONCE")
+            .expect("blocked task");
+        assert_eq!(after, before, "a rejected block must not mutate any field");
+    }
+
+    #[test]
     fn list_filters_ready_and_owned_tasks_without_list_all() {
         let dir = tempdir().expect("tempdir");
         let store = BoardStore::new(dir.path());
@@ -1619,8 +1807,36 @@ mod tests {
                 brief: "real evidence payload".into(),
             })
         );
-        assert!(parse_discord_command("/task state WPK-3 complete").is_some());
-        assert!(parse_discord_command("hello").is_none());
+        for command in ["/task list", "<@123> /task list", "  <@!123>\t/TASK list"] {
+            assert!(matches!(
+                parse_discord_command(command),
+                Some(Ok(DiscordTaskCommand::List(_)))
+            ));
+        }
+        for chat in [
+            "hello",
+            "don't retry",
+            "ordinary text '",
+            "\"/task\" list",
+            "/tasks '",
+            "<@123> don't retry",
+            "<@&123> /task '",
+        ] {
+            assert!(
+                parse_discord_command(chat).is_none(),
+                "ordinary chat: {chat}"
+            );
+        }
+        for command in [
+            "/task",
+            "/task add WPK-BAD --title \"unterminated",
+            "<@!123> /task list --state '",
+        ] {
+            assert!(
+                matches!(parse_discord_command(command), Some(Err(_))),
+                "reserved command: {command}"
+            );
+        }
     }
 
     #[test]
@@ -1660,6 +1876,97 @@ mod tests {
     }
 
     #[test]
+    fn discord_parser_rejects_a_flag_as_the_value_of_a_known_option() {
+        for (command, name) in [
+            ("/task add WPK-1 --title --unexpected", "title"),
+            (
+                "/task add WPK-1 --title trial --brief --unexpected",
+                "brief",
+            ),
+            ("/task list --state --unexpected", "state"),
+            ("/task list --assignee --unexpected", "assignee"),
+            (
+                "/task state WPK-1 complete --evidence --unexpected",
+                "evidence",
+            ),
+            ("/task state WPK-1 block --reason --unexpected", "reason"),
+        ] {
+            let error = parse_discord_command(command)
+                .expect("/task command is reserved")
+                .expect_err("an unquoted flag cannot be a value");
+            assert_eq!(error.to_string(), format!("--{name} requires a value"));
+        }
+        let literal = parse_discord_command(r#"/task state WPK-1 block --reason "--debug""#)
+            .expect("reserved")
+            .expect("quoted literal");
+        assert!(
+            matches!(literal, DiscordTaskCommand::State { reason: Some(value), .. } if value == "--debug")
+        );
+
+        let duplicate =
+            parse_discord_command("/task state WPK-1 block --reason first --reason second")
+                .expect("reserved")
+                .expect_err("duplicate value-taking flag");
+        assert_eq!(duplicate.to_string(), "--reason may only be provided once");
+    }
+
+    #[test]
+    fn failed_bind_keeps_reservation_across_primary_loss() {
+        let dir = tempdir().expect("tempdir");
+        let store = BoardStore::new(dir.path());
+        let reservation = BoardPresentationReservation {
+            owner: "first-owner".into(),
+            channel: "discord".into(),
+            channel_alias: "orchestrator".into(),
+            recipient: "channel-1".into(),
+            thread_id: "thread-1".into(),
+        };
+        store
+            .reserve_presentation(reservation.clone())
+            .expect("reserve");
+        store
+            .with_writer_lock(|| store.persist(&BoardState::default()))
+            .expect("unbound board");
+        fs::create_dir(store.backup_path()).expect("block backup installation");
+        let error = store
+            .bind_presentation(
+                &reservation.owner,
+                BoardPresentation {
+                    channel: reservation.channel.clone(),
+                    channel_alias: reservation.channel_alias.clone(),
+                    recipient: reservation.recipient.clone(),
+                    thread_id: reservation.thread_id.clone(),
+                    message_id: "first-message".into(),
+                },
+            )
+            .expect_err("second generation cannot be persisted");
+        assert!(error.to_string().contains("kanban.json.bak"), "{error:#}");
+        assert_eq!(
+            store
+                .presentation()
+                .expect("primary is readable")
+                .expect("primary was bound")
+                .message_id,
+            "first-message"
+        );
+        assert_eq!(
+            store
+                .read_presentation_reservation()
+                .expect("reservation read"),
+            Some(reservation.clone()),
+        );
+        fs::remove_dir(store.backup_path()).expect("remove unusable backup path");
+        fs::remove_file(store.path()).expect("simulate primary loss");
+        let error = store
+            .reserve_presentation(BoardPresentationReservation {
+                owner: "second-owner".into(),
+                ..reservation
+            })
+            .expect_err("an uncertain bind must prevent a second creation");
+        assert!(error.to_string().contains("already reserved"));
+    }
+
+    #[test]
     fn presentation_persists_as_one_bound_message() {
         let dir = tempdir().expect("tempdir");
         let store = BoardStore::new(dir.path());
@@ -1695,6 +2002,66 @@ mod tests {
             ..presentation
         };
         assert!(store.bind_presentation("owner-1", second).is_err());
+    }
+
+    #[test]
+    fn bound_presentation_recovery_retains_identity_before_any_later_mutation() {
+        let dir = tempdir().expect("tempdir");
+        let store = BoardStore::new(dir.path());
+        let presentation = BoardPresentation {
+            channel: "discord".into(),
+            channel_alias: "orchestrator".into(),
+            recipient: "channel-1".into(),
+            thread_id: "thread-1".into(),
+            message_id: "message-bound-once".into(),
+        };
+        store
+            .reserve_presentation(BoardPresentationReservation {
+                owner: "owner-1".into(),
+                channel: presentation.channel.clone(),
+                channel_alias: presentation.channel_alias.clone(),
+                recipient: presentation.recipient.clone(),
+                thread_id: presentation.thread_id.clone(),
+            })
+            .expect("reserve presentation");
+        store
+            .bind_presentation("owner-1", presentation.clone())
+            .expect("bind presentation");
+        assert!(!store.presentation_reservation_path().exists());
+
+        let backup_bytes = fs::read(store.backup_path()).expect("bound recovery backup");
+        let backup: BoardState = serde_json::from_slice(&backup_bytes).expect("backup parses");
+        assert_eq!(backup.presentation, Some(presentation.clone()));
+
+        fs::remove_file(store.path()).expect("simulate primary loss");
+        let store = BoardStore::new(dir.path());
+        let recovered = store.load().expect("recover bound presentation");
+        assert_eq!(recovered.presentation, Some(presentation.clone()));
+
+        assert!(matches!(
+            store
+                .reserve_presentation(BoardPresentationReservation {
+                    owner: "second-owner".into(),
+                    channel: presentation.channel.clone(),
+                    channel_alias: presentation.channel_alias.clone(),
+                    recipient: presentation.recipient.clone(),
+                    thread_id: presentation.thread_id.clone(),
+                })
+                .expect("same scope is an existing binding"),
+            PresentationReservationOutcome::AlreadyBound(bound) if bound == presentation
+        ));
+        assert!(
+            store
+                .reserve_presentation(BoardPresentationReservation {
+                    owner: "second-owner".into(),
+                    channel: "discord".into(),
+                    channel_alias: "orchestrator".into(),
+                    recipient: "channel-1".into(),
+                    thread_id: "different-thread".into(),
+                })
+                .is_err(),
+            "recovery must refuse a second presentation scope"
+        );
     }
 
     #[test]
@@ -2439,6 +2806,27 @@ mod tests {
             "
 {bounded}"
         );
+    }
+
+    #[test]
+    fn bounded_render_counts_tag_like_task_rows_before_transport_normalization() {
+        let state = many_task_state(400, "before <tool_call>hidden</tool_call> after");
+        let bounded = render_board_with_limit(&state, 2000);
+        assert!(bounded.chars().count() <= 2000);
+        let shown = bounded
+            .lines()
+            .filter(|line| line.starts_with("• `"))
+            .count();
+        let omitted: usize = bounded
+            .lines()
+            .find_map(|line| {
+                line.strip_prefix("_+")
+                    .and_then(|rest| rest.split(' ').next())
+            })
+            .expect("tag-like board footer")
+            .parse()
+            .expect("numeric tag-like footer count");
+        assert_eq!(shown + omitted, 400);
     }
 
     #[test]

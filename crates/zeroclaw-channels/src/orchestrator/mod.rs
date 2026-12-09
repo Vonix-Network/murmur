@@ -5482,10 +5482,6 @@ async fn handle_runtime_command_for_delivery(
     #[cfg(not(feature = "channel-telegram"))]
     let _ = delivery_message_id;
 
-    if handle_kanban_command_for_delivery(ctx, msg, target_channel).await {
-        return true;
-    }
-
     let Some(command) = parse_runtime_command(&msg.channel, &msg.content) else {
         return false;
     };
@@ -6220,19 +6216,7 @@ async fn refresh_kanban_presentation(
         {
             return;
         }
-        let text = match store.render_with_limit(KANBAN_BOARD_MESSAGE_LIMIT) {
-            Ok(text) => text,
-            Err(error) => {
-                log_kanban_presentation_error(ctx, error, "Kanban board render failed");
-                return;
-            }
-        };
-        if let Err(error) = channel
-            .update_editable(&existing.recipient, &existing.message_id, &text)
-            .await
-        {
-            log_kanban_presentation_error(ctx, error, "Kanban board message update failed");
-        }
+        update_kanban_presentation(ctx, channel, store, &existing).await;
         return;
     }
 
@@ -6255,19 +6239,7 @@ async fn refresh_kanban_presentation(
     match store.reserve_presentation(reservation) {
         Ok(crate::kanban::PresentationReservationOutcome::Acquired) => {}
         Ok(crate::kanban::PresentationReservationOutcome::AlreadyBound(existing)) => {
-            let text = match store.render_with_limit(KANBAN_BOARD_MESSAGE_LIMIT) {
-                Ok(text) => text,
-                Err(error) => {
-                    log_kanban_presentation_error(ctx, error, "Kanban board render failed");
-                    return;
-                }
-            };
-            if let Err(error) = channel
-                .update_editable(&existing.recipient, &existing.message_id, &text)
-                .await
-            {
-                log_kanban_presentation_error(ctx, error, "Kanban board message update failed");
-            }
+            update_kanban_presentation(ctx, channel, store, &existing).await;
             return;
         }
         Err(error) => {
@@ -6301,12 +6273,18 @@ async fn refresh_kanban_presentation(
                 message_id,
                 ..desired_scope
             };
-            if let Err(error) = store.bind_presentation(&owner, presentation) {
-                log_kanban_presentation_error(
-                    ctx,
-                    error,
-                    "Kanban presentation state save failed after message creation",
-                );
+            match store.bind_presentation(&owner, presentation.clone()) {
+                Ok(()) => {
+                    // Include accepted mutations that committed while creation was in flight.
+                    update_kanban_presentation(ctx, channel, store, &presentation).await;
+                }
+                Err(error) => {
+                    log_kanban_presentation_error(
+                        ctx,
+                        error,
+                        "Kanban presentation state save failed after message creation",
+                    );
+                }
             }
         }
         Ok(None) => {
@@ -6325,6 +6303,27 @@ async fn refresh_kanban_presentation(
                 "Kanban board message creation failed; presentation reservation intentionally retained for operator reconciliation",
             );
         }
+    }
+}
+
+async fn update_kanban_presentation(
+    ctx: &ChannelRuntimeContext,
+    channel: &Arc<dyn Channel>,
+    store: &crate::kanban::BoardStore,
+    presentation: &crate::kanban::BoardPresentation,
+) {
+    let text = match store.render_with_limit(KANBAN_BOARD_MESSAGE_LIMIT) {
+        Ok(text) => text,
+        Err(error) => {
+            log_kanban_presentation_error(ctx, error, "Kanban board render failed");
+            return;
+        }
+    };
+    if let Err(error) = channel
+        .update_editable(&presentation.recipient, &presentation.message_id, &text)
+        .await
+    {
+        log_kanban_presentation_error(ctx, error, "Kanban board message update failed");
     }
 }
 
@@ -9969,6 +9968,19 @@ fn resolve_cold_crumb_provenance_result(
     }
 }
 
+#[cfg(test)]
+tokio::task_local! {
+    static TEST_LINK_ENRICHMENT: fn(&str) -> String;
+}
+
+async fn enrich_channel_links(content: &str, config: &link_enricher::LinkEnricherConfig) -> String {
+    #[cfg(test)]
+    if let Ok(enriched) = TEST_LINK_ENRICHMENT.try_with(|enrich| enrich(content)) {
+        return enriched;
+    }
+    link_enricher::enrich_message(content, config).await
+}
+
 async fn process_channel_message_body(
     ctx: Arc<ChannelRuntimeContext>,
     msg: zeroclaw_api::channel::ChannelMessage,
@@ -10112,6 +10124,20 @@ async fn process_channel_message_body(
             None
         };
 
+    // `/task` is reserved from the raw Discord text before enrichment adds
+    // media annotations or a link summary to the command.
+    if handle_kanban_command_for_delivery(ctx.as_ref(), &msg, target_channel.as_ref()).await {
+        reconcile_early_ack(
+            ctx.as_ref(),
+            &msg,
+            target_channel.as_ref(),
+            early_ack_task,
+            Some("\u{2705}"),
+        )
+        .await;
+        return;
+    }
+
     let thinking_override = ctx
         .thinking_overrides
         .lock()
@@ -10173,7 +10199,7 @@ async fn process_channel_message_body(
             max_links: le_config.max_links,
             timeout_secs: le_config.timeout_secs,
         };
-        let enriched = link_enricher::enrich_message(&msg.content, &enricher_cfg).await;
+        let enriched = enrich_channel_links(&msg.content, &enricher_cfg).await;
         if enriched != msg.content {
             ::zeroclaw_log::record!(
                 INFO,
@@ -29691,8 +29717,8 @@ BTC is currently around $65,000 based on latest tool output."#
     }
 
     #[derive(Default)]
-    struct HistoryCaptureModelProvider {
-        calls: std::sync::Mutex<Vec<Vec<(String, String)>>>,
+    pub(super) struct HistoryCaptureModelProvider {
+        pub(super) calls: std::sync::Mutex<Vec<Vec<(String, String)>>>,
         vision: bool,
     }
 
@@ -59746,21 +59772,16 @@ mod channel_purpose_tests {
 
 /// Route-level coverage for the reserved Discord `/task` ingress.
 ///
-/// These drive the production `handle_runtime_command_for_delivery` dispatch
-/// (the interception point reached from `process_channel_message_body`) with a
-/// non-live editable-channel double. Live Discord Gateway/thread behavior is
-/// unavailable offline and is deliberately not claimed.
+/// These drive the inbound turn and Kanban command handler with an editable
+/// channel double that records board creation and updates.
 #[cfg(test)]
 mod kanban_route_tests {
     use super::*;
-    use crate::orchestrator::tests::{EditableRecordingChannel, router_test_ctx};
+    use crate::orchestrator::tests::{
+        EditableRecordingChannel, HistoryCaptureModelProvider, router_test_ctx,
+    };
     use std::sync::atomic::Ordering;
     use tempfile::TempDir;
-
-    // These drive `handle_runtime_command_for_delivery`, the production
-    // interception point reached from `process_channel_message_body`, with the
-    // editable-message double standing in for the live Discord adapter. Live
-    // Gateway/thread behavior is unavailable offline and is not claimed.
 
     fn kanban_route_ctx(
         data_dir: &std::path::Path,
@@ -59830,7 +59851,7 @@ mod kanban_route_tests {
         );
 
         assert!(
-            handle_runtime_command_for_delivery(&ctx, &msg, Some(&target), &msg.id).await,
+            handle_kanban_command_for_delivery(&ctx, &msg, Some(&target)).await,
             "a /task message must be intercepted, not sent to the model"
         );
 
@@ -59884,51 +59905,57 @@ mod kanban_route_tests {
             "/task add WPK-CONCURRENT-A --title \"a\" --brief \"first\"",
             "thread-concurrent",
         );
-        let first_id = first_msg.id.clone();
         let first_ctx = Arc::clone(&ctx);
         let first_target = Arc::clone(&target);
         let first = tokio::spawn(async move {
-            handle_runtime_command_for_delivery(
-                &first_ctx,
-                &first_msg,
-                Some(&first_target),
-                &first_id,
-            )
-            .await
+            handle_kanban_command_for_delivery(&first_ctx, &first_msg, Some(&first_target)).await
         });
-        gate.started.notified().await;
+        tokio::time::timeout(Duration::from_secs(5), gate.started.notified())
+            .await
+            .expect("first delivery must reach its create gate");
 
         let mut second_msg = kanban_route_message(
             "/task add WPK-CONCURRENT-B --title \"b\" --brief \"second\"",
             "thread-concurrent",
         );
         second_msg.id = "discord_msg_2".into();
-        let second_id = second_msg.id.clone();
-        let second_ctx = Arc::clone(&ctx);
-        let second_target = Arc::clone(&target);
-        let second = tokio::spawn(async move {
-            handle_runtime_command_for_delivery(
-                &second_ctx,
-                &second_msg,
-                Some(&second_target),
-                &second_id,
+        assert!(
+            tokio::time::timeout(
+                Duration::from_secs(5),
+                handle_kanban_command_for_delivery(&ctx, &second_msg, Some(&target))
             )
             .await
-        });
-        tokio::task::yield_now().await;
+            .expect("second mutation must finish before the create gate is released")
+        );
+        assert_eq!(channel.editable_create_attempts.load(Ordering::Acquire), 1);
+        assert!(channel.editable_updates.lock().await.is_empty());
         gate.release.notify_one();
 
-        assert!(first.await.expect("first route task"));
-        assert!(second.await.expect("second route task"));
+        assert!(
+            tokio::time::timeout(Duration::from_secs(5), first)
+                .await
+                .expect("first mutation must finish after the create gate is released")
+                .expect("first route task")
+        );
 
         let creates = channel.editable_creates.lock().await;
         assert_eq!(creates.len(), 1, "concurrent first delivery creates once");
+        assert!(!creates[0].content.contains("WPK-CONCURRENT-B"));
         drop(creates);
+        let updates = channel.editable_updates.lock().await;
         assert_eq!(
-            channel.editable_updates.lock().await.len(),
-            0,
-            "a competing process fails closed while the first reservation is active"
+            updates.len(),
+            1,
+            "the first binder refreshes once after the competing mutation commits"
         );
+        assert_eq!(updates[0].0, "channel-100");
+        assert_eq!(updates[0].1, "editable-1");
+        assert!(
+            updates[0].2.contains("WPK-CONCURRENT-B"),
+            "post-bind refresh must include the concurrently accepted task: {}",
+            updates[0].2
+        );
+        drop(updates);
 
         let state = crate::kanban::BoardStore::new(dir.path())
             .load()
@@ -59970,16 +59997,14 @@ mod kanban_route_tests {
         ] {
             let msg = kanban_route_message(command, "thread-2");
             assert!(
-                handle_runtime_command_for_delivery(&ctx, &msg, Some(&target), &msg.id).await,
+                handle_kanban_command_for_delivery(&ctx, &msg, Some(&target)).await,
                 "{command} must be intercepted"
             );
             // Interleave a message from another thread between mutations: the
             // bound message must keep belonging to thread-2 only.
             let mut other = kanban_route_message("/task list", "thread-elsewhere");
             other.id = format!("other-{}", msg.id);
-            assert!(
-                handle_runtime_command_for_delivery(&ctx, &other, Some(&target), &other.id).await
-            );
+            assert!(handle_kanban_command_for_delivery(&ctx, &other, Some(&target)).await);
         }
 
         let creates = channel.editable_creates.lock().await;
@@ -59998,8 +60023,8 @@ mod kanban_route_tests {
         let updates = channel.editable_updates.lock().await;
         assert_eq!(
             updates.len(),
-            2,
-            "each later accepted mutation refreshes the bound board once"
+            3,
+            "binding and each later accepted mutation refresh the board once"
         );
         for (recipient, message_id, _) in updates.iter() {
             assert_eq!(recipient, "channel-100");
@@ -60011,7 +60036,7 @@ mod kanban_route_tests {
             .collect();
         assert_eq!(
             states,
-            vec!["Blocked", "Ready"],
+            vec!["Ready", "Blocked", "Ready"],
             "each board body must track the accepted transition"
         );
     }
@@ -60048,7 +60073,7 @@ mod kanban_route_tests {
             "thread-3",
         );
 
-        assert!(handle_runtime_command_for_delivery(&ctx, &msg, Some(&target), &msg.id).await);
+        assert!(handle_kanban_command_for_delivery(&ctx, &msg, Some(&target)).await);
         assert!(
             crate::kanban::BoardStore::new(dir.path())
                 .load()
@@ -60106,7 +60131,7 @@ mod kanban_route_tests {
             let mut msg = kanban_route_message(command, "thread-unknown");
             msg.id = id.into();
             assert!(
-                handle_runtime_command_for_delivery(&ctx, &msg, Some(&target), &msg.id).await,
+                handle_kanban_command_for_delivery(&ctx, &msg, Some(&target)).await,
                 "{command} must remain intercepted"
             );
         }
@@ -60128,6 +60153,159 @@ mod kanban_route_tests {
         );
     }
 
+    fn seed_claimed_task(store: &crate::kanban::BoardStore, id: &str) -> crate::kanban::Task {
+        let setup_permissions = crate::kanban::BoardPermissions::from_capabilities(
+            [
+                crate::kanban::CAP_ADD,
+                crate::kanban::CAP_READY,
+                crate::kanban::CAP_CLAIM,
+            ]
+            .into_iter()
+            .map(str::to_string),
+        );
+        store
+            .add(
+                "orchestrator",
+                &setup_permissions,
+                crate::kanban::NewTask {
+                    id: id.into(),
+                    title: "Worker task".into(),
+                    brief: "Complete with evidence".into(),
+                },
+            )
+            .expect("seed task");
+        store
+            .transition(
+                "orchestrator",
+                &setup_permissions,
+                id,
+                crate::kanban::TaskAction::Ready,
+                None,
+                None,
+            )
+            .expect("ready task");
+        store
+            .transition(
+                "builder",
+                &setup_permissions,
+                id,
+                crate::kanban::TaskAction::Claim,
+                None,
+                None,
+            )
+            .expect("claim task")
+            .task
+    }
+
+    #[tokio::test]
+    async fn flag_looking_evidence_cannot_advance_a_task() {
+        let dir = TempDir::new().unwrap();
+        let ctx = kanban_route_ctx(dir.path(), "builder", &[crate::kanban::CAP_COMPLETE]);
+        let channel = Arc::new(EditableRecordingChannel::default());
+        let target: Arc<dyn Channel> = channel.clone();
+        let store = crate::kanban::BoardStore::new(dir.path());
+        let before = seed_claimed_task(&store, "WPK-1");
+
+        let msg = kanban_route_message(
+            "/task state WPK-1 complete --evidence --unexpected",
+            "thread-flag-value",
+        );
+        assert!(
+            handle_kanban_command_for_delivery(&ctx, &msg, Some(&target)).await,
+            "the malformed reserved command must stay intercepted"
+        );
+
+        let after = store
+            .load()
+            .expect("board after parser refusal")
+            .tasks
+            .get("WPK-1")
+            .cloned()
+            .expect("seed task");
+        assert_eq!(
+            after, before,
+            "flag-looking evidence must not mutate the task"
+        );
+        assert!(
+            channel.sent.lock().await[0]
+                .content
+                .contains("--evidence requires a value")
+        );
+    }
+
+    #[tokio::test]
+    async fn url_bearing_reserved_task_bypasses_enrichment_and_model_dispatch() {
+        let dir = TempDir::new().unwrap();
+        let store = crate::kanban::BoardStore::new(dir.path());
+        seed_claimed_task(&store, "WPK-URL");
+        let mut ctx =
+            (*kanban_route_ctx(dir.path(), "builder", &[crate::kanban::CAP_COMPLETE])).clone();
+        Arc::make_mut(&mut ctx.prompt_config).link_enricher.enabled = true;
+        let channel = Arc::new(EditableRecordingChannel::default());
+        Arc::make_mut(&mut ctx.channels_by_name)
+            .insert("discord.orchestrator".into(), channel.clone());
+        let provider = Arc::new(HistoryCaptureModelProvider::default());
+        ctx.model_provider = provider.clone();
+        ctx.max_tool_iterations = 1;
+        ctx.workspace_dir = Arc::new(dir.path().to_path_buf());
+        let ctx = Arc::new(ctx);
+
+        TEST_LINK_ENRICHMENT
+            .scope(
+                |content| {
+                    assert!(
+                        crate::kanban::parse_discord_command(content).is_none(),
+                        "a reserved command reached link enrichment: {content}"
+                    );
+                    format!("[Link: Sample evidence]\n{content}")
+                },
+                async {
+                    let command = kanban_route_message(
+                        "/task state WPK-URL complete --evidence \"https://example.com/proof\"",
+                        "thread-url",
+                    );
+                    process_channel_message(Arc::clone(&ctx), command, CancellationToken::new())
+                        .await;
+
+                    let board = store.load().expect("board");
+                    let task = &board.tasks["WPK-URL"];
+                    assert_eq!(task.state, crate::kanban::TaskState::InReview);
+                    assert_eq!(task.evidence[0].value, "https://example.com/proof");
+                    assert_eq!(channel.sent.lock().await.len(), 1);
+                    assert!(provider.calls.lock().unwrap().is_empty());
+
+                    let mut malformed = kanban_route_message(
+                        "<@!123> /task state WPK-URL block --reason \"https://example.com/proof",
+                        "thread-url",
+                    );
+                    malformed.id = "discord-malformed-task".into();
+                    process_channel_message(Arc::clone(&ctx), malformed, CancellationToken::new())
+                        .await;
+                    assert!(
+                        channel.sent.lock().await[1]
+                            .content
+                            .contains("unterminated quote")
+                    );
+                    assert!(provider.calls.lock().unwrap().is_empty());
+                    assert_eq!(store.load().expect("board after refusal"), board);
+
+                    let mut chat =
+                        kanban_route_message("don't retry https://example.com/proof", "thread-url");
+                    chat.id = "discord-ordinary".into();
+                    process_channel_message(ctx, chat, CancellationToken::new()).await;
+                    let calls = provider.calls.lock().unwrap();
+                    assert!(
+                        calls.iter().flatten().any(|(role, content)| {
+                            role == "user"
+                                && content.contains("[Link: Sample evidence]\ndon't retry")
+                        }),
+                        "ordinary chat must reach the model with its link summary: {calls:?}"
+                    );
+                },
+            )
+            .await;
+    }
+
     #[tokio::test]
     async fn task_route_binds_the_board_to_its_own_thread_only() {
         let dir = TempDir::new().unwrap();
@@ -60139,15 +60317,13 @@ mod kanban_route_tests {
             "/task add WPK-THREAD-A --title \"a\" --brief \"a\"",
             "thread-a",
         );
-        assert!(handle_runtime_command_for_delivery(&ctx, &first, Some(&target), &first.id).await);
+        assert!(handle_kanban_command_for_delivery(&ctx, &first, Some(&target)).await);
 
         // A second thread sees the same board data but must not adopt, retarget,
         // or duplicate the bound message.
         let mut second = kanban_route_message("/task list", "thread-b");
         second.id = "discord_msg_2".into();
-        assert!(
-            handle_runtime_command_for_delivery(&ctx, &second, Some(&target), &second.id).await
-        );
+        assert!(handle_kanban_command_for_delivery(&ctx, &second, Some(&target)).await);
 
         let creates = channel.editable_creates.lock().await;
         assert_eq!(
@@ -60157,10 +60333,9 @@ mod kanban_route_tests {
         );
         assert_eq!(creates[0].thread_ts.as_deref(), Some("thread-a"));
         drop(creates);
-        assert!(
-            channel.editable_updates.lock().await.is_empty(),
-            "a different thread must not edit the bound message"
-        );
+        let updates = channel.editable_updates.lock().await;
+        assert_eq!(updates.len(), 1, "only the first bind may edit the board");
+        assert_eq!(updates[0].1, "editable-1");
 
         let replies = channel.sent.lock().await;
         assert_eq!(
@@ -60198,7 +60373,7 @@ mod kanban_route_tests {
         }
 
         let msg = kanban_route_message("/task state WPK-BIG-000 ready", "thread-limit");
-        assert!(handle_runtime_command_for_delivery(&ctx, &msg, Some(&target), &msg.id).await);
+        assert!(handle_kanban_command_for_delivery(&ctx, &msg, Some(&target)).await);
 
         let creates = channel.editable_creates.lock().await;
         assert_eq!(creates.len(), 1);
@@ -60227,7 +60402,7 @@ mod kanban_route_tests {
         let ctx = kanban_route_ctx(dir.path(), "orchestrator", ORCHESTRATOR_CAPS);
         let msg = kanban_route_message("/task add WPK-NOCHAN --title \"t\" --brief \"b\"", "t1");
         assert!(
-            handle_runtime_command_for_delivery(&ctx, &msg, None, &msg.id).await,
+            handle_kanban_command_for_delivery(&ctx, &msg, None).await,
             "a reserved /task message must never fall through to the model"
         );
         assert!(
@@ -60257,7 +60432,7 @@ mod kanban_route_tests {
             "/task add WPK-CREATE-FAIL --title \"t\" --brief \"b\"",
             "thread-fail",
         );
-        assert!(handle_runtime_command_for_delivery(&ctx, &msg, Some(&target), &msg.id).await);
+        assert!(handle_kanban_command_for_delivery(&ctx, &msg, Some(&target)).await);
 
         let store = crate::kanban::BoardStore::new(dir.path());
         assert_eq!(
@@ -60276,7 +60451,7 @@ mod kanban_route_tests {
         );
         second.id = "discord_msg_2".into();
         assert!(
-            handle_runtime_command_for_delivery(&ctx, &second, Some(&target), &second.id).await,
+            handle_kanban_command_for_delivery(&ctx, &second, Some(&target)).await,
             "the later command must still be intercepted"
         );
         assert_eq!(

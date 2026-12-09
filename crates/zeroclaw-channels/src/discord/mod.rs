@@ -1252,6 +1252,12 @@ fn fit_editable_content(text: &str) -> anyhow::Result<&str> {
     Ok(text)
 }
 
+fn editable_message_payload(text: &str) -> anyhow::Result<DiscordOutgoing> {
+    // Editable callers provide display text. Tag-like task text is part of
+    // the board and must survive unchanged for the renderer's row count.
+    Ok(DiscordOutgoing::text(fit_editable_content(text)?))
+}
+
 /// Resolve the recipient a Discord send targets. A non-empty per-message
 /// recipient is authoritative; when it is empty (e.g. an escalation alert that
 /// carries no per-message target), fall back to the channel's first configured
@@ -2137,11 +2143,10 @@ impl Channel for DiscordChannel {
         else {
             anyhow::bail!("discord editable message has no recipient");
         };
-        let content = crate::util::strip_tool_call_tags(&message.content);
-        let content = fit_editable_content(&content)?;
+        let payload = editable_message_payload(&message.content)?;
         let client = self.http_client();
         let message_id =
-            send_discord_message_json(&client, &self.bot_token, recipient, content).await?;
+            send_discord_message_payload(&client, &self.bot_token, recipient, &payload).await?;
         Ok(Some(message_id))
     }
 
@@ -2154,16 +2159,10 @@ impl Channel for DiscordChannel {
         if parse_discord_interaction_target(recipient).is_some() {
             return Ok(());
         }
-        let display_text = fit_editable_content(text)?;
+        let payload = editable_message_payload(text)?;
         let client = self.http_client();
-        edit_discord_message(
-            &client,
-            &self.bot_token,
-            recipient,
-            message_id,
-            display_text,
-        )
-        .await
+        edit_discord_message_payload(&client, &self.bot_token, recipient, message_id, &payload)
+            .await
     }
 
     #[allow(clippy::too_many_lines)]
@@ -4536,6 +4535,23 @@ mod tests {
             long_board.push_str(&format!("• `WPK-{index}` task — builder\n"));
         }
         assert!(fit_editable_content(&long_board).is_err());
+    }
+
+    #[test]
+    fn editable_create_and_update_preserve_tag_like_board_content() {
+        let rows = "**Vonix Kanban**\n• `WPK-1` Report <tool_call> open\n• `WPK-2` Details </tool_call> close\n_+2 more tasks not shown._";
+        let at_limit = format!(
+            "{rows}{}",
+            " ".repeat(DISCORD_MAX_MESSAGE_LENGTH - rows.chars().count())
+        );
+        let expected = serde_json::json!({"content": at_limit});
+        assert_eq!(
+            editable_message_payload(&at_limit)
+                .expect("shared POST and PATCH payload")
+                .to_rest_json(),
+            expected
+        );
+        assert!(editable_message_payload(&format!("{at_limit}x")).is_err());
     }
 
     #[test]

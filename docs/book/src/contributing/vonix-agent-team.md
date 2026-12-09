@@ -104,13 +104,14 @@ title, brief, assignee, state, creator, evidence records, timestamps, blocked
 reason, and state history. The states are `Backlog`, `Ready`, `In Progress`,
 `In Review`, `Done`, and `Blocked`.
 
-The file is read and written under a sibling `kanban.lock` advisory file lock
-(plus a process-wide gate), so concurrent CLI and Discord mutations across
+Read-modify-write and recovery operations use a sibling `kanban.lock` advisory
+file lock and a process-wide gate, so concurrent CLI and Discord mutations across
 threads and processes serialize instead of overwriting sibling tasks,
 transitions, or history. Each write stages to a unique temporary file and
 renames it into place, so a reader never observes a partial board. The previous
-committed generation is retained as exactly one bounded backup,
-`kanban.json.bak`; validation of both copies is described below.
+committed generation is normally retained as the single bounded backup,
+`kanban.json.bak`. The first presentation bind records the same binding in
+both copies.
 
 The store refuses a board whose `schema_version` is not the version this build
 writes. If the primary file is missing and the single backup exists, the load
@@ -141,34 +142,41 @@ zeroclaw task --profile builder state WPK-1 complete --evidence "commit=<sha> tr
 zeroclaw task --profile reviewer state WPK-1 checkoff
 ```
 
-Discord reserves the same operations before model routing as
+Discord reserves the same operations before link enrichment and model routing as
 `/task add`, `/task list`, and `/task state`. Authorization and transition
 checks are runtime checks: claiming requires `Ready`, completion requires the
 assigned worker and non-empty evidence, and checkoff requires `In Review` plus
 a different profile from the worker. Blocking and unblocking require a
-non-empty reason. A malformed or unauthorized `/task` command is answered as a
-refusal and is not sent to the model as a prompt.
+non-empty reason. Blocking an already blocked task is refused. A malformed or
+unauthorized `/task` command receives a refusal. If a value begins with `--`,
+quote it to pass it as literal text.
 
 An Orchestrator profile with `kanban.task.present` can create one editable
-board message in its bound Discord thread. Within one process, an async gate
-keyed by the canonical board path serializes presentation discovery, the
-awaited external create, and durable binding; later accepted mutations update
-that same message through the channel adapter. The synchronous board file lock
-is never held across the external await. A deployment sharing one board across
-multiple processes must provide one owner for the Discord alias before claiming
-the one-message contract. Concise acting-profile notes are sent as normal
-threaded replies.
+board message scoped to its Discord thread. The first-presentation reservation
+is stored in `kanban.presentation.reserve` beside `kanban.json` under the
+cross-process board lock. The lock is released while Discord processes the
+create request. Only the reservation owner can bind the returned message ID
+to the reserved scope. The store clears the reservation only after it reads
+and validates that binding in both the primary and the bounded backup. If the
+primary is then lost, recovery restores the same message ID from the backup.
+An ambiguous send, failed write, or failed read-back during binding retains
+the reservation and prevents a second create across restarts, even if
+recovery yields an unbound board. Operator reconciliation must establish
+whether the message exists before clearing an unresolved reservation.
+
+The first bind re-renders the current board and edits the same message to
+include mutations accepted during creation. Later accepted mutations in that
+scope edit the bound message. A different thread cannot adopt it. Acting-profile
+notes are sent as normal threaded replies.
 
 The board text is rendered to fit the transport's 2000-character message
 limit. Rather than truncating, the renderer keeps the leading rows that fit and
 appends `_+N more tasks not shown; run /task list._`, so a large board stays
 inside one message, keeps every rendered row whole (no split character or
 partial task line), and states how many rows it withheld. The Discord adapter
-applies the same character-count limit to both the initial send and later edits
-and refuses oversized content instead of cutting it. The implementation has
-offline adapter, route, and persistence proof, but this candidate has no
-Discord token or live Gateway proof, so live message editing remains
-**BLOCKED**.
+applies the same character-count limit to both the initial send and later edits,
+preserves tag-like task text as rendered, and refuses oversized content. The
+adapter, route, and persistence tests operate offline.
 
 ## Offline harness
 
@@ -191,11 +199,11 @@ behavior is not claimed.
 
 The in-crate route tests in
 `crates/zeroclaw-channels/src/orchestrator/mod.rs` additionally drive
-`handle_runtime_command_for_delivery` against an editable-channel double that
+the inbound command handler against an editable-channel double that
 records the production `send_editable`/`update_editable` calls, their bodies,
 and the recipient/thread scope, including concurrent first-delivery behavior.
-They are the offline stand-in for a live Discord thread; they are not live
-evidence and do not prove live Discord Gateway/REST delivery or editing.
+The tests verify the local path through dispatch and delivery. Live Discord
+Gateway and REST behavior require separate verification.
 
 When workspace test dependencies are unavailable offline, the same proof can
 be run without the workspace test graph:

@@ -1,5 +1,19 @@
 # ZeroClaw v0.9.0
 
+## Vonix Agent Team successor-7 repairs (2026-12-08)
+
+- The first editable Kanban message uses a durable cross-process reservation.
+  Only its owner can bind the returned message ID. The store retains the
+  reservation after an ambiguous send or an uncertain bind, preventing a
+  second create even if recovery yields an unbound board. A successful bind
+  clears the reservation after both board generations validate with the same
+  message ID. Recovery after primary loss reuses that binding. The first bind
+  refreshes the same message to include tasks accepted during creation.
+- Discord handles reserved `/task` commands before enrichment. Unquoted flags
+  in value positions and repeated blocks are refused before mutation. Ordinary
+  chat keeps its existing routing. Editable creates and updates preserve
+  tag-like task text under the same 2,000-character limit.
+
 ## Vonix Agent Team WPK successor candidate (2026-12-07)
 
 Ticket `WPK-2026-12-07-v0.6-deepseek-successor-4`, based on
@@ -20,10 +34,6 @@ candidate; review and acceptance remain outstanding.
   or unusable primary falls back only to a backup that passes the same
   validation, both missing generations retain first-run empty-board behavior,
   and backup/read failures fail closed instead of inventing state.
-- Serialized the presentation discovery, awaited editable-message creation,
-  and durable binding within one process so concurrent first deliveries create
-  at most one board message; later same-scope callers update the bound message.
-  The offline route regression does not claim live Discord behavior.
 - Added the single editable Discord board-message integration through the
   existing channel adapter. The board renderer fits the 2000-character message
   limit by withholding whole trailing rows behind an explicit "N more tasks not
