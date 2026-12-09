@@ -22,16 +22,34 @@ listed under that agent; platform-wide changes are listed under the release.
 
 ---
 
-## [1.0.0] — 2026-12-09
+## [Unreleased] — 1.0.0 in development
 
-The initial public release of Murmur: the platform formerly built directly on
-the ZeroClaw runtime becomes the **Murmur 1.0.0** package with its own identity,
-logo, Discord, skills library, and changelog discipline. The engine underneath
-remains the ZeroClaw runtime (v0.9.0); Murmur is the product layered on it.
+**The journey:** Murmur starts as a fork of the ZeroClaw runtime (v0.9.0,
+MIT OR Apache-2.0). 1.0.0 is the destination — the **best-of-three engine
+merge** (ZeroClaw kernel + Oh My Pi's edit engine and builtins + NemoClaw's
+OpenShell sandboxing, carrying the full Hermes-derived skills library) plus the
+complete product surface. Nothing here is released until the whole 1.0.0 state
+is ready and verified; this section tracks the path from fork to final state.
 
-### Added
+The platform formerly built directly on the ZeroClaw runtime becomes the
+**Murmur 1.0.0** package with its own identity, logo, Discord, skills library,
+and changelog discipline.
 
-- **Package identity: Murmur 1.0.0.** New name, murmuration logo
+### In progress (toward 1.0.0)
+
+- **Best-of-three engine merge**: Oh My Pi (MIT) edit engine + 67 builtins and
+  NemoClaw (Apache-2.0) OpenShell sandboxing consolidated into the ZeroClaw
+  kernel — the optimal performant worker engines (ADR-0001).
+- Guided setup (`zeroclaw init`), UI+CLI provider/key management, and the
+  Messages wire protocol alongside Chat Completions and Responses.
+- Muse Ember (TokenHarbor) final review; deployment service start + verification;
+  guides; the animated murmuration website.
+- GitHub open-source readiness: license/attribution audit, secret sweep of
+  tracked files and history, and the public/internal skills split decision.
+
+### Completed on the road to 1.0.0
+
+- **Package identity: Murmur 1.0.0 (identity only — release pending).** New name, murmuration logo
   (`assets/brand/murmur-logo.jpeg`), `VERSION` markers in the repo and the
   deployment home. The GitHub repository was renamed
   `Vonix-Network/vonix-agent-team` → `Vonix-Network/murmur`; old URLs redirect.
@@ -115,4 +133,4 @@ remains the ZeroClaw runtime (v0.9.0); Murmur is the product layered on it.
 - Deployment service start with web UI + terminal verification.
 - Murmur website — high-fidelity animated site driven by the murmuration logo.
 
-[1.0.0]: https://github.com/Vonix-Network/murmur/releases/tag/v1.0.0
+[Unreleased]: https://github.com/Vonix-Network/murmur/compare/master...main

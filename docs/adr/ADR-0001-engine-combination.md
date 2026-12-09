@@ -1,8 +1,8 @@
-# ADR-0001: Murmur 1.1.0 — combined worker engines (OMP + NemoClaw + Hermes)
+# ADR-0001: Murmur 1.0.0 — combined worker engines (OMP + NemoClaw + Hermes)
 
 - Status: PROPOSED (candidate — independent advisory review + owner approval required)
 - Date: 2026-12-09
-- Version target: 1.1.0 (first update after 1.0.0; SemVer minor — additive)
+- Version target: **1.0.0** (owner directive 2026-12-09: the best-of-three engine merge is IN SCOPE for 1.0.0; the release ships only when the combined engine is ready and verified)
 
 ## Context
 
