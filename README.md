@@ -30,11 +30,12 @@ Nothing here pretends to be released. `VERSION` says **1.0.0-dev**; the
 
 ## What Murmur adds on top of ZeroClaw
 
-- **Agent-team orchestration** — six profiles out of the box
-  (`orchestrator`, `builder`, `deepseek-worker`, `reviewer`, `researcher`,
-  `ops`), each with its own risk profile, runtime limits, workspace, and
-  persona. Delegation is bounded: packets in, candidates out, acceptance is
-  never self-granted.
+- **Commander, the setup-first orchestrator** — one profile that stands up a
+  whole team: it configures providers and keys, assigns skill bundles and
+  tools, writes risk/runtime profiles, and provisions new agents for any
+  agentic or coding task. A ready-to-clone example flock ships in
+  [`examples/vonix-agent-team/`](examples/vonix-agent-team/) (builder, worker,
+  reviewer, researcher, ops).
 - **Kanban control plane** — boards, autonomous task claims, evidence-gated
   completion, and **cross-profile check-off** (the profile that finishes work
   never verifies it). Board mutations serialize across threads and processes;

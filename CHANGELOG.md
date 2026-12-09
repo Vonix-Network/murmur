@@ -12,13 +12,8 @@ listed under that agent; platform-wide changes are listed under the release.
 
 | Agent | Role in the flock |
 |---|---|
-| **Murphy** | Hermes-side agent and community identity (Discord: @Murphy) |
-| **orchestrator** | Routes work, holds the candidate pins, owns acceptance records |
-| **builder** | Implements features and fixes against pinned candidates |
-| **deepseek-worker** | Bulk worker on Minimax M3.1 Flash via the g0i OpenAI-compatible lane (merge batches, mechanical passes) |
-| **reviewer** | Independent read-only review of candidates (never reviews its own lineage) |
-| **researcher** | Source-grounded research and evidence packs |
-| **ops** | Deployment, service health, and environment maintenance |
+| **Commander** | The setup-first orchestrator Murmur ships: stands up agents for any agentic or coding task — configures providers and keys, assigns skill sets and tools, writes risk/runtime profiles, and manages the work through the Kanban control plane |
+| **Example team** | A ready-to-clone starting flock in [`examples/vonix-agent-team/`](examples/vonix-agent-team/) — builder, worker, reviewer, researcher, and ops around a Commander |
 
 ---
 
@@ -27,9 +22,10 @@ listed under that agent; platform-wide changes are listed under the release.
 **The journey:** Murmur starts as a fork of the ZeroClaw runtime (v0.9.0,
 MIT OR Apache-2.0). 1.0.0 is the destination — the **best-of-three engine
 merge** (ZeroClaw kernel + Oh My Pi's edit engine and builtins + Hermes
-OpenShell sandboxing, carrying the full Hermes-derived skills library) plus the
-complete product surface. Nothing here is released until the whole 1.0.0 state
-is ready and verified; this section tracks the path from fork to final state.
+doctrine — skills, evidence gates, dispatch — carrying the full Hermes-derived
+skills library) plus the complete product surface. Nothing here is released
+until the whole 1.0.0 state is ready and verified; this section tracks the
+path from fork to final state.
 
 The platform formerly built directly on the ZeroClaw runtime becomes the
 **Murmur 1.0.0** package with its own identity, logo, Discord, skills library,
@@ -43,9 +39,14 @@ and changelog discipline.
   mutations serialize across threads and processes; the first editable Discord
   board message uses a durable cross-process reservation; schema-version
   validation guards the board file with a bounded backup/recovery path.
-- **Agent-team orchestrator** (`crates/zeroclaw-channels/orchestrator/mod.rs`):
-  bounded delegation packets, candidate pins, worker lifecycles, rescue and
-  recovery, route-identity gates.
+- **Commander, the setup-first orchestrator**: one profile that stands up a
+  whole team — it configures providers and keys, assigns skill bundles and
+  tools, writes risk/runtime profiles, and provisions new agents for any
+  agentic or coding task, all managed through the Kanban control plane. The
+  orchestrator layer (`crates/zeroclaw-channels/orchestrator/mod.rs`) is its
+  engine: bounded delegation packets, candidate pins, worker lifecycles, rescue
+  and recovery, route-identity gates. A ready-to-clone example team ships in
+  `examples/vonix-agent-team/` (builder, worker, reviewer, researcher, ops).
 - **Task CLI** (`src/task_cli.rs`, `zeroclaw task` verb dispatch) with daemon
   hooks and the API channel surface (`crates/zeroclaw-api`). Discord handles
   reserved `/task` commands before enrichment; unquoted flags are handled
@@ -53,31 +54,27 @@ and changelog discipline.
 - **Skills library: 357 skills** (`skills/murmur/`): 343 verbatim carries from
   the Hermes and ZeroClaw source trees + 14 merged expert skills, written
   reference-based (lean router + deep `references/`, 100.0% containment).
-- **Agent-team personas and deployment example** (`examples/vonix-agent-team/`):
-  orchestrator, builder, deepseek-worker, reviewer, researcher, ops.
+- **Personas and deployment example** (`examples/vonix-agent-team/`):
+  builder, worker, reviewer, researcher, and ops around a Commander.
 - **System test harness** (`tests/system/vonix_agent_team_harness.rs`).
 - **Multi-language CLI strings** (en, es, fr, ja, zh-CN) for the new commands.
-- **Murmur identity**: package name and logo (`assets/brand/murmur-logo.jpeg`),
+- **Murmur identity**: package name and logo (`assets/brand/murmur-logo.png`),
   `VERSION` markers, public Discord build, issue templates, fork notice.
 - **Merge tooling and evidence** (`docs/skills-merge/`): inventory (538 → 381
   canonical), coverage and conflicts reports, ADR-0001, the reference-based
   skills doctrine, and the reproducible pipeline in `tools/`.
 - Discord channel behavior updates (`zeroclaw-channels/discord`).
-- (In progress) Guided setup (`zeroclaw init`), provider & key management in
-  UI + CLI, and the **Messages** wire protocol beside Chat Completions and
-  Responses.
+- (In progress) Commander's setup surface: agent provisioning with skill sets
+  and tools via UI + CLI, provider & key management, guided setup
+  (`zeroclaw init`), and the **Messages** wire protocol beside Chat
+  Completions and Responses.
 
 ### Changed
 
-- **Deployment home** `~/.zeroclaw-vonix` → `~/.murmur`; bundle path
-  `skills/vonix-merged` → `skills/murmur`; all agent profiles repointed.
-- **Primary model route**: the whole agent fleet runs **Minimax M3.1 Flash**
-  through g0i's OpenAI-compatible endpoint (`custom.g0i_minimax`, 200K-token
-  context, `deepseek-v4.1-flash` as automatic fallback). The owner's TokenHarbor
-  key stays configured but dormant — no fleet traffic bills it. (Owner
-  directives 2026-12-09: uniform minimax fleet; TokenHarbor usage pulled back.)
-- **The Murmur Discord is the public server.** Development status is public;
-  the runtime deployment stays on private infrastructure.
+- **Deployment home** `~/.zeroclaw-vonix` → `~/.murmur`; skill bundle path
+  `skills/vonix-merged` → `skills/murmur`.
+- **The Murmur Discord is the community server** — development status is
+  public there.
 - **Branch layout** simplified: `main` is the only release branch.
 
 ### Fixed
