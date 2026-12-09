@@ -15,7 +15,7 @@ listed under that agent; platform-wide changes are listed under the release.
 | **Murphy** | Hermes-side agent and community identity (Discord: @Murphy) |
 | **orchestrator** | Routes work, holds the candidate pins, owns acceptance records |
 | **builder** | Implements features and fixes against pinned candidates |
-| **deepseek-worker** | Bulk worker on DeepSeek V4.1 Flash (merge batches, mechanical passes) |
+| **deepseek-worker** | Bulk worker on Minimax M3.1 Flash via the g0i OpenAI-compatible lane (merge batches, mechanical passes) |
 | **reviewer** | Independent read-only review of candidates (never reviews its own lineage) |
 | **researcher** | Source-grounded research and evidence packs |
 | **ops** | Deployment, service health, and environment maintenance |
@@ -26,7 +26,7 @@ listed under that agent; platform-wide changes are listed under the release.
 
 **The journey:** Murmur starts as a fork of the ZeroClaw runtime (v0.9.0,
 MIT OR Apache-2.0). 1.0.0 is the destination — the **best-of-three engine
-merge** (ZeroClaw kernel + Oh My Pi's edit engine and builtins + NemoClaw's
+merge** (ZeroClaw kernel + Oh My Pi's edit engine and builtins + Hermes
 OpenShell sandboxing, carrying the full Hermes-derived skills library) plus the
 complete product surface. Nothing here is released until the whole 1.0.0 state
 is ready and verified; this section tracks the path from fork to final state.
@@ -71,10 +71,11 @@ and changelog discipline.
 
 - **Deployment home** `~/.zeroclaw-vonix` → `~/.murmur`; bundle path
   `skills/vonix-merged` → `skills/murmur`; all agent profiles repointed.
-- **Primary model route** moved to TokenHarbor (`glm-5.3-flash`,
-  OpenAI-compatible) for all agents, with g0i as automatic fallback. The
-  TokenHarbor credential is entered by the owner through a masked prompt and
-  is never stored in the repo.
+- **Primary model route**: the whole agent fleet runs **Minimax M3.1 Flash**
+  through g0i's OpenAI-compatible endpoint (`custom.g0i_minimax`, 200K-token
+  context, `deepseek-v4.1-flash` as automatic fallback). The owner's TokenHarbor
+  key stays configured but dormant — no fleet traffic bills it. (Owner
+  directives 2026-12-09: uniform minimax fleet; TokenHarbor usage pulled back.)
 - **The Murmur Discord is the public server.** Development status is public;
   the runtime deployment stays on private infrastructure.
 - **Branch layout** simplified: `main` is the only release branch.
