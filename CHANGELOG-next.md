@@ -1,5 +1,21 @@
 # ZeroClaw v0.9.0
 
+## Skills merge — Phase 0+1 inventory and cluster map (2026-12-09)
+
+- Added `docs/skills-merge/SKILLS-INVENTORY.md` and the raw machine-readable
+  `docs/skills-merge/inventory.tsv`: complete enumeration of both source skill
+  libraries (538 SKILL.md files across the Hermes default profile, the Hermes
+  oro profile, the ZeroClaw skills registry, and the embedded ZeroClaw builtin),
+  the dedupe policy (`.archive` copies excluded, 38 cross-root name overlaps
+  resolved with 16 byte-identical pairs carried once and 22 divergent pairs
+  settled by the live oro profile, 23 default-only skills added), and the
+  canonical source set of 381 skills entering the merge.
+- Recorded the Luna-approved cluster map: 14 overlapping clusters merge under
+  the verbatim rule with ZeroClaw names for merged outputs; OC7 was dissolved
+  after review found the jobs only superficially alike; ZeroClaw-only skills
+  carry over, and the embedded `zeroclaw-docs` builtin is never shadowed by a
+  bundle skill.
+
 ## Vonix Agent Team successor-7 repairs (2026-12-08)
 
 - The first editable Kanban message uses a durable cross-process reservation.
